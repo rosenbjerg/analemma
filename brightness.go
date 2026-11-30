@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-const homeMonitorUuid = "830CE6CB-A5F4-4640-B60B-9E712AB3739F"
-
 var httpClient = &http.Client{Timeout: 10 * time.Second}
 
 func request(query string) (string, error) {
@@ -31,13 +29,13 @@ func request(query string) (string, error) {
 	return string(body), nil
 }
 
-func setBrightness(brightnessPct int) error {
-	_, err := request(fmt.Sprintf("set?UUID=%s&brightness=%.2f", homeMonitorUuid, float64(brightnessPct)/100))
+func setBrightness(uuid string, brightnessPct int) error {
+	_, err := request(fmt.Sprintf("set?UUID=%s&brightness=%.2f", uuid, float64(brightnessPct)/100))
 	return err
 }
 
-func getBrightness() (int, error) {
-	body, err := request(fmt.Sprintf("get?UUID=%s&brightness", homeMonitorUuid))
+func getBrightness(uuid string) (int, error) {
+	body, err := request(fmt.Sprintf("get?UUID=%s&brightness", uuid))
 	if err != nil {
 		return 0, err
 	}
@@ -58,8 +56,8 @@ func getTargetBrightness(interpolator func(hour int, minute int) int) int {
 	return interpolator(now.Hour(), now.Minute())
 }
 
-func smooth(interpolator func(hour int, minute int) int) error {
-	reached, err := adjust(interpolator)
+func smooth(uuid string, interpolator func(hour int, minute int) int) error {
+	reached, err := adjust(uuid, interpolator)
 	if reached || err != nil {
 		return err
 	}
@@ -68,7 +66,7 @@ func smooth(interpolator func(hour int, minute int) int) error {
 	defer ticker.Stop()
 
 	for range ticker.C {
-		reached, err = adjust(interpolator)
+		reached, err = adjust(uuid, interpolator)
 		if reached || err != nil {
 			return err
 		}
@@ -77,15 +75,15 @@ func smooth(interpolator func(hour int, minute int) int) error {
 	return nil
 }
 
-func adjust(interpolator func(hour int, minute int) int) (bool, error) {
+func adjust(uuid string, interpolator func(hour int, minute int) int) (bool, error) {
 	targetBrightness := getTargetBrightness(interpolator)
-	currentBrightness, err := getBrightness()
-	fmt.Printf("target=%d - current=%d\n", targetBrightness, currentBrightness)
+	currentBrightness, err := getBrightness(uuid)
+	fmt.Printf("%s: target=%d - current=%d\n", uuid, targetBrightness, currentBrightness)
 	if err != nil {
 		return false, err
 	}
 	if currentBrightness == targetBrightness {
-		fmt.Println("reached target")
+		fmt.Printf("%s: reached target\n", uuid)
 		return true, nil
 	}
 
@@ -95,10 +93,10 @@ func adjust(interpolator func(hour int, minute int) int) (bool, error) {
 		currentBrightness--
 	}
 
-	if err := setBrightness(currentBrightness); err != nil {
+	if err := setBrightness(uuid, currentBrightness); err != nil {
 		return false, err
 	}
 
-	fmt.Printf("brightness changed to %d%%\n", currentBrightness)
+	fmt.Printf("%s: brightness changed to %d%%\n", uuid, currentBrightness)
 	return false, nil
 }

@@ -4,25 +4,38 @@ import (
 	"fmt"
 	"log"
 	"sort"
+	"sync"
 
 	"github.com/robfig/cron/v3"
 )
 
-var timeData = map[int]int{
-	4:  3,
-	6:  20,
-	10: 25,
-	15: 35,
-	19: 30,
-	21: 10,
-	22: 3,
+const homeMonitorUuid = "830CE6CB-A5F4-4640-B60B-9E712AB3739F"
+
+var schedules = map[string]map[int]int{
+	homeMonitorUuid: {
+		4:  3,
+		6:  20,
+		10: 25,
+		15: 35,
+		19: 30,
+		21: 10,
+		22: 3,
+	},
 }
-var interpolator = createInterpolator(timeData)
 
 func adjustBrightness() {
-	if err := smooth(interpolator); err != nil {
-		log.Printf("Error adjusting brightness: %s\n", err)
+	var wg sync.WaitGroup
+	for uuid, schedule := range schedules {
+		interpolator := createInterpolator(schedule)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := smooth(uuid, interpolator); err != nil {
+				log.Printf("%s: error adjusting brightness: %s\n", uuid, err)
+			}
+		}()
 	}
+	wg.Wait()
 }
 
 func createInterpolator(data map[int]int) func(hour, minute int) int {
@@ -63,12 +76,14 @@ func createInterpolator(data map[int]int) func(hour, minute int) int {
 
 func main() {
 	fmt.Printf("Automatic monitor brightness controller starting..\n\n")
-	fmt.Printf("Schedule:\n")
-
-	for i := 0; i < 24; i++ {
-		fmt.Printf("%d: %.2f\n", i, float64(interpolator(i, 0))/100)
+	for uuid, schedule := range schedules {
+		interpolator := createInterpolator(schedule)
+		fmt.Printf("Schedule for %s:\n", uuid)
+		for i := 0; i < 24; i++ {
+			fmt.Printf("%d: %.2f\n", i, float64(interpolator(i, 0))/100)
+		}
+		fmt.Println()
 	}
-	fmt.Println()
 
 	job := cron.NewChain(cron.SkipIfStillRunning(cron.DefaultLogger)).Then(cron.FuncJob(adjustBrightness))
 	c := cron.New()
