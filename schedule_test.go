@@ -7,9 +7,9 @@ import (
 
 func TestBrightnessAtClockPoints(t *testing.T) {
 	s := schedule{
-		{clock(4, 0), fixed(10)},
-		{clock(10, 0), fixed(40)},
-		{clock(22, 0), fixed(0)},
+		pct(10).at("04:00"),
+		pct(40).at("10:00"),
+		pct(0).at("22:00"),
 	}
 	tests := []struct {
 		hour, minute, want int
@@ -35,7 +35,7 @@ func TestBrightnessAtClockPoints(t *testing.T) {
 }
 
 func TestBrightnessAtWithOnePointIsConstant(t *testing.T) {
-	s := schedule{{solarNoon, fixed(30)}}
+	s := schedule{pct(30).at(solarNoon)}
 	for hour := range 24 {
 		got, err := s.brightnessAt(aalborg, time.Date(2026, 3, 1, hour, 0, 0, 0, copenhagen(t)))
 		if err != nil {
@@ -53,14 +53,16 @@ func TestAnchors(t *testing.T) {
 		a    anchor
 		want time.Duration
 	}{
+		"clock":              {clock("07:30"), 7*time.Hour + 30*time.Minute},
 		"plus":               {sunrise.plus(time.Hour), 6 * time.Hour},
 		"minus":              {sunset.minus(90 * time.Minute), 20*time.Hour + 30*time.Minute},
-		"notBefore holds":    {sunrise.notBefore(clock(7, 30)), 7*time.Hour + 30*time.Minute},
-		"notBefore passes":   {sunrise.notBefore(clock(4, 0)), 5 * time.Hour},
-		"notAfter holds":     {sunset.notAfter(clock(20, 30)), 20*time.Hour + 30*time.Minute},
-		"notAfter passes":    {sunset.notAfter(clock(23, 0)), 22 * time.Hour},
-		"clamped":            {sunset.notBefore(clock(18, 0)).notAfter(clock(20, 30)), 20*time.Hour + 30*time.Minute},
-		"offset then bounds": {sunrise.plus(time.Hour).notBefore(clock(7, 30)), 7*time.Hour + 30*time.Minute},
+		"notBefore holds":    {sunrise.notBefore("07:30"), 7*time.Hour + 30*time.Minute},
+		"notBefore passes":   {sunrise.notBefore("04:00"), 5 * time.Hour},
+		"notAfter holds":     {sunset.notAfter("20:30"), 20*time.Hour + 30*time.Minute},
+		"notAfter passes":    {sunset.notAfter("23:00"), 22 * time.Hour},
+		"between holds":      {sunset.between("18:00", "20:30"), 20*time.Hour + 30*time.Minute},
+		"between passes":     {sunrise.between("04:00", "06:00"), 5 * time.Hour},
+		"offset then bounds": {sunrise.plus(time.Hour).notBefore("07:30"), 7*time.Hour + 30*time.Minute},
 	}
 	for name, tt := range tests {
 		if got := tt.a(sun); got != tt.want {
@@ -69,17 +71,53 @@ func TestAnchors(t *testing.T) {
 	}
 }
 
-func TestSeasonalLevel(t *testing.T) {
-	l := seasonal(25, 35)
-	for season, want := range map[float64]float64{0: 25, 0.5: 30, 1: 35} {
-		if got := l.at(season); got != want {
-			t.Errorf("at(%v) = %v, want %v", season, got, want)
+func TestPointAtAClockTime(t *testing.T) {
+	p := pct(3).at("22:00")
+	if got := p.at(sunTimes{}); got != 22*time.Hour {
+		t.Errorf("got %s, want 22h", got)
+	}
+}
+
+func TestLevels(t *testing.T) {
+	tests := []struct {
+		l      level
+		season float64
+		want   float64
+	}{
+		{pct(20), 0, 20},
+		{pct(20), 1, 20},
+		{pct(25, 35), 0, 25},
+		{pct(25, 35), 0.5, 30},
+		{pct(25, 35), 1, 35},
+	}
+	for _, tt := range tests {
+		if got := tt.l.forSeason(tt.season); got != tt.want {
+			t.Errorf("%v.forSeason(%v) = %v, want %v", tt.l, tt.season, got, tt.want)
 		}
 	}
 }
 
+func TestMalformedPointsPanic(t *testing.T) {
+	for name, build := range map[string]func(){
+		"clock not HH:MM":  func() { clock("7:3o") },
+		"bound not HH:MM":  func() { sunset.notAfter("19") },
+		"between reversed": func() { sunset.between("20:30", "18:00") },
+		"three percents":   func() { pct(1, 2, 3) },
+		"at a number":      func() { pct(3).at(22) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: no panic", name)
+				}
+			}()
+			build()
+		}()
+	}
+}
+
 func TestResolveWrapsPointsAroundMidnight(t *testing.T) {
-	s := schedule{{clock(22, 0).plus(3 * time.Hour), fixed(5)}, {clock(1, 0).minus(2 * time.Hour), fixed(5)}}
+	s := schedule{pct(5).at(clock("22:00").plus(3 * time.Hour)), pct(5).at(clock("01:00").minus(2 * time.Hour))}
 	points, err := s.resolve(aalborg, time.Date(2026, 3, 1, 0, 0, 0, 0, copenhagen(t)))
 	if err != nil {
 		t.Fatal(err)
@@ -106,10 +144,10 @@ func TestValidateRejects(t *testing.T) {
 		loc location
 	}{
 		"empty":                  {schedule{}, aalborg},
-		"negative percent":       {schedule{{clock(5, 0), fixed(-1)}}, aalborg},
-		"over 100 percent":       {schedule{{clock(5, 0), seasonal(20, 101)}}, aalborg},
-		"out of order in winter": {schedule{{clock(19, 0), fixed(20)}, {sunset, fixed(10)}, {clock(23, 0), fixed(3)}}, aalborg},
-		"no sunset in summer":    {schedule{{sunset, fixed(10)}}, tromso},
+		"negative percent":       {schedule{pct(-1).at("05:00")}, aalborg},
+		"over 100 percent":       {schedule{pct(20, 101).at("05:00")}, aalborg},
+		"out of order in winter": {schedule{pct(20).at("19:00"), pct(10).at(sunset), pct(3).at("23:00")}, aalborg},
+		"no sunset in summer":    {schedule{pct(10).at(sunset)}, tromso},
 	}
 	for name, tt := range tests {
 		if tt.s.validate(tt.loc, from) == nil {

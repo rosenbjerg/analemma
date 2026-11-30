@@ -14,12 +14,12 @@ var homeLocation = location{lat: 57.05, lon: 9.92}
 
 var schedules = map[string]schedule{
 	homeMonitorUUID: {
-		{dawn.notBefore(clock(6, 0)), fixed(3)},
-		{sunrise.plus(time.Hour).notBefore(clock(7, 30)), fixed(20)},
-		{solarNoon, seasonal(25, 35)},
-		{sunset.minus(time.Hour).notAfter(clock(19, 0)), fixed(25)},
-		{sunset.notBefore(clock(18, 0)).notAfter(clock(20, 30)), fixed(10)},
-		{clock(22, 0), fixed(3)},
+		pct(3).at(dawn.notBefore("06:00")),
+		pct(20).at(sunrise.plus(time.Hour).notBefore("07:30")),
+		pct(25, 35).at(solarNoon),
+		pct(25).at(sunset.minus(time.Hour).notAfter("19:00")),
+		pct(10).at(sunset.between("18:00", "20:30")),
+		pct(3).at("22:00"),
 	},
 }
 

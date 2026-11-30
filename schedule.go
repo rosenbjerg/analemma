@@ -21,9 +21,17 @@ var (
 	dusk      anchor = func(s sunTimes) time.Duration { return s.dusk }
 )
 
-func clock(hour, minute int) anchor {
-	at := time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute
+func clock(hhmm string) anchor {
+	at := parseClock(hhmm)
 	return func(sunTimes) time.Duration { return at }
+}
+
+func parseClock(hhmm string) time.Duration {
+	t, err := time.Parse("15:04", hhmm)
+	if err != nil {
+		panic(fmt.Sprintf("clock time %q is not HH:MM", hhmm))
+	}
+	return timeOfDay(t)
 }
 
 func (a anchor) plus(d time.Duration) anchor {
@@ -34,27 +42,48 @@ func (a anchor) minus(d time.Duration) anchor {
 	return a.plus(-d)
 }
 
-func (a anchor) notBefore(b anchor) anchor {
-	return func(s sunTimes) time.Duration { return max(a(s), b(s)) }
+func (a anchor) notBefore(hhmm string) anchor {
+	bound := parseClock(hhmm)
+	return func(s sunTimes) time.Duration { return max(a(s), bound) }
 }
 
-func (a anchor) notAfter(b anchor) anchor {
-	return func(s sunTimes) time.Duration { return min(a(s), b(s)) }
+func (a anchor) notAfter(hhmm string) anchor {
+	bound := parseClock(hhmm)
+	return func(s sunTimes) time.Duration { return min(a(s), bound) }
+}
+
+func (a anchor) between(from, to string) anchor {
+	if parseClock(from) > parseClock(to) {
+		panic(fmt.Sprintf("between(%q, %q) ends before it starts", from, to))
+	}
+	return a.notBefore(from).notAfter(to)
 }
 
 type level struct {
 	winter, summer int
 }
 
-func fixed(pct int) level {
-	return level{pct, pct}
+func pct(p int, summer ...int) level {
+	switch len(summer) {
+	case 0:
+		return level{p, p}
+	case 1:
+		return level{p, summer[0]}
+	}
+	panic(fmt.Sprintf("pct takes one percent or a winter and a summer percent, not %d", 1+len(summer)))
 }
 
-func seasonal(winter, summer int) level {
-	return level{winter, summer}
+func (l level) at(when any) point {
+	switch w := when.(type) {
+	case anchor:
+		return point{w, l}
+	case string:
+		return point{clock(w), l}
+	}
+	panic(fmt.Sprintf("a point is at an anchor or an HH:MM clock time, not %v", when))
 }
 
-func (l level) at(season float64) float64 {
+func (l level) forSeason(season float64) float64 {
 	return float64(l.winter) + float64(l.summer-l.winter)*season
 }
 
@@ -77,7 +106,7 @@ func (s schedule) resolve(loc location, date time.Time) ([]resolvedPoint, error)
 	}
 	points := make([]resolvedPoint, len(s))
 	for i, p := range s {
-		points[i] = resolvedPoint{at: (p.at(sun)%day + day) % day, pct: p.pct.at(sun.season)}
+		points[i] = resolvedPoint{at: (p.at(sun)%day + day) % day, pct: p.pct.forSeason(sun.season)}
 	}
 	return points, nil
 }
