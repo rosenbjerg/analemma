@@ -28,7 +28,7 @@ func adjustBrightness() {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := smooth(uuid, s); err != nil {
+			if err := fadeToSchedule(uuid, s); err != nil {
 				log.Printf("%s: error adjusting brightness: %s\n", uuid, err)
 			}
 		}()

@@ -6,29 +6,23 @@ import (
 	"time"
 )
 
-func smooth(uuid string, s schedule) error {
+func fadeToSchedule(uuid string, s schedule) error {
 	display, err := openDDCDisplay(uuid)
 	if err != nil {
 		return err
 	}
 	defer display.Close()
 
-	reached, err := adjust(uuid, display, s)
-	if reached || err != nil {
-		return err
-	}
-
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		reached, err = adjust(uuid, display, s)
+	for {
+		reached, err := adjust(uuid, display, s)
 		if reached || err != nil {
 			return err
 		}
+		<-ticker.C
 	}
-
-	return nil
 }
 
 func adjust(uuid string, display *ddcDisplay, s schedule) (bool, error) {
