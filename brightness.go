@@ -1,0 +1,94 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const durationMinutes = 15
+
+const homeMonitorUuid = "830CE6CB-A5F4-4640-B60B-9E712AB3739F"
+
+func setBrightness(brightnessPct int) error {
+	_, err := http.Get(fmt.Sprintf("http://localhost:55777/set?UUID=%s&brightness=%.2f", homeMonitorUuid, float64(brightnessPct)/100))
+	return err
+}
+
+func getBrightness() (int, error) {
+	resp, err := http.Get(fmt.Sprintf("http://localhost:55777/get?UUID=%s&brightness", homeMonitorUuid))
+	if err != nil {
+		return 0, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return 0, errors.New(resp.Status)
+	}
+
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return 0, err
+	}
+
+	outputStr := strings.TrimSpace(string(body))
+	brightnessFloat, err := strconv.ParseFloat(outputStr, 64)
+	if err != nil {
+		return 0, err
+	}
+
+	return int(brightnessFloat * 100), nil
+}
+
+func getTargetBrightness(interpolator func(hour int, minute int) int) int {
+	now := time.Now()
+	return interpolator(now.Hour(), now.Minute())
+}
+
+func smooth(interpolator func(hour int, minute int) int) error {
+	reached, err := adjust(interpolator)
+	if reached || err != nil {
+		return err
+	}
+
+	ticker := time.NewTicker(time.Duration(60*1000) * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		reached, err = adjust(interpolator)
+		if reached || err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func adjust(interpolator func(hour int, minute int) int) (bool, error) {
+	targetBrightness := getTargetBrightness(interpolator)
+	currentBrightness, err := getBrightness()
+	fmt.Printf("target=%d - current=%d\n", targetBrightness, currentBrightness)
+	if err != nil {
+		return false, err
+	}
+	if currentBrightness == targetBrightness {
+		fmt.Println("reached target")
+		return true, nil
+	}
+
+	if targetBrightness > currentBrightness {
+		currentBrightness++
+	} else {
+		currentBrightness--
+	}
+
+	if err := setBrightness(currentBrightness); err != nil {
+		return false, err
+	}
+
+	fmt.Printf("brightness changed to %d%%\n", currentBrightness)
+	return false, nil
+}
