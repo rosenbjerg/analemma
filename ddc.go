@@ -8,11 +8,11 @@ import (
 const (
 	vcpLuminance = 0x10
 
-	ddcAttempts     = 3
-	ddcReplyLength  = 11
-	ddcHostAddress  = 0x51
-	ddcReplyAddress = 0x50
-	ddcDisplayWrite = 0x6E
+	ddcAttempts       = 3
+	ddcReplyLength    = 11
+	ddcHostAddress    = 0x51
+	ddcReplyAddress   = 0x50
+	ddcDisplayAddress = 0x6E
 )
 
 func getVCPPacket(code byte) []byte {
@@ -24,7 +24,7 @@ func setVCPPacket(code byte, value uint16) []byte {
 }
 
 func withChecksum(packet []byte) []byte {
-	return append(packet, xor(ddcDisplayWrite^ddcHostAddress, packet))
+	return append(packet, xor(ddcDisplayAddress^ddcHostAddress, packet))
 }
 
 func xor(seed byte, data []byte) byte {

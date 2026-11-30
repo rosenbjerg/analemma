@@ -9,10 +9,10 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-const homeMonitorUuid = "830CE6CB-A5F4-4640-B60B-9E712AB3739F"
+const homeMonitorUUID = "830CE6CB-A5F4-4640-B60B-9E712AB3739F"
 
 var schedules = map[string]schedule{
-	homeMonitorUuid: {
+	homeMonitorUUID: {
 		4:  3,
 		6:  20,
 		10: 25,
