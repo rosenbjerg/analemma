@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 
 	"github.com/robfig/cron/v3"
@@ -29,7 +30,7 @@ func adjustBrightness() {
 		go func() {
 			defer wg.Done()
 			if err := fadeToSchedule(uuid, s); err != nil {
-				log.Printf("%s: error adjusting brightness: %s\n", uuid, err)
+				log.Printf("%s: error adjusting brightness: %s", uuid, err)
 			}
 		}()
 	}
@@ -37,22 +38,22 @@ func adjustBrightness() {
 }
 
 func main() {
-	fmt.Printf("Automatic monitor brightness controller starting..\n\n")
+	log.Println("Automatic monitor brightness controller starting")
 	for uuid, s := range schedules {
 		if err := s.validate(); err != nil {
-			log.Fatalf("Schedule for %s: %s\n", uuid, err)
+			log.Fatalf("Schedule for %s: %s", uuid, err)
 		}
-		fmt.Printf("Schedule for %s:\n", uuid)
-		for i := 0; i < 24; i++ {
-			fmt.Printf("%d: %.2f\n", i, float64(s.brightnessAt(i, 0))/100)
+		var hours strings.Builder
+		for hour := range 24 {
+			fmt.Fprintf(&hours, " %d:%d%%", hour, s.brightnessAt(hour, 0))
 		}
-		fmt.Println()
+		log.Printf("Schedule for %s:%s", uuid, hours.String())
 	}
 
 	job := cron.NewChain(cron.SkipIfStillRunning(cron.DefaultLogger)).Then(cron.FuncJob(adjustBrightness))
 	c := cron.New()
 	if _, err := c.AddJob("3 * * * *", job); err != nil {
-		log.Fatalf("Error scheduling cron job: %s\n", err)
+		log.Fatalf("Error scheduling cron job: %s", err)
 	}
 	c.Start()
 

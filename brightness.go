@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"log"
 	"math"
 	"time"
 )
@@ -32,9 +32,9 @@ func adjust(uuid string, display *ddcDisplay, s schedule) (bool, error) {
 	}
 	now := time.Now()
 	target := percentOf(s.brightnessAt(now.Hour(), now.Minute()), maximum)
-	fmt.Printf("%s: target=%d - current=%d (of %d)\n", uuid, target, current, maximum)
+	log.Printf("%s: target=%d - current=%d (of %d)", uuid, target, current, maximum)
 	if current == target {
-		fmt.Printf("%s: reached target\n", uuid)
+		log.Printf("%s: reached target", uuid)
 		return true, nil
 	}
 
@@ -43,7 +43,7 @@ func adjust(uuid string, display *ddcDisplay, s schedule) (bool, error) {
 		return false, err
 	}
 
-	fmt.Printf("%s: brightness changed to %d (of %d)\n", uuid, next, maximum)
+	log.Printf("%s: brightness changed to %d (of %d)", uuid, next, maximum)
 	return false, nil
 }
 
