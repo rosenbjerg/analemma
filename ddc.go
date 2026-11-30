@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"time"
 )
@@ -57,23 +56,27 @@ func parseVCPReply(code byte, reply []byte) (current, maximum uint16, err error)
 }
 
 func (d *ddcDisplay) getVCP(code byte) (current, maximum uint16, err error) {
-	packet := getVCPPacket(code)
-	err = errors.New("no DDC attempts made")
-	for range ddcAttempts {
-		if err = d.send(packet); err != nil {
-			continue
+	for attempt := range ddcAttempts {
+		if attempt > 0 {
+			time.Sleep(20 * time.Millisecond)
 		}
-		time.Sleep(50 * time.Millisecond)
-		var reply []byte
-		if reply, err = d.readI2C(ddcReplyLength); err != nil {
-			continue
-		}
-		if current, maximum, err = parseVCPReply(code, reply); err == nil {
+		if current, maximum, err = d.requestVCP(code); err == nil {
 			return current, maximum, nil
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	return 0, 0, err
+}
+
+func (d *ddcDisplay) requestVCP(code byte) (current, maximum uint16, err error) {
+	if err := d.send(getVCPPacket(code)); err != nil {
+		return 0, 0, err
+	}
+	time.Sleep(50 * time.Millisecond)
+	reply, err := d.readI2C(ddcReplyLength)
+	if err != nil {
+		return 0, 0, err
+	}
+	return parseVCPReply(code, reply)
 }
 
 func (d *ddcDisplay) setVCP(code byte, value uint16) error {
