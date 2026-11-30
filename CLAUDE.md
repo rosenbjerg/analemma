@@ -10,3 +10,6 @@ A small macOS daemon in Go that changes the brightness of an external monitor ov
 - `go build -o go/dist/go_build_dimmer .` from the root. Build output goes to `go/dist/`, which git ignores.
 - `go test ./...` runs the tests.
 - At run time, BetterDisplay must be running with its HTTP integration on port 55777.
+
+## Git
+- Work and commit straight on `main`; this project uses no branches.
