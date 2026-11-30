@@ -2,54 +2,9 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"math"
-	"net/http"
-	"strconv"
-	"strings"
 	"time"
 )
-
-var httpClient = &http.Client{Timeout: 10 * time.Second}
-
-func request(query string) (string, error) {
-	resp, err := httpClient.Get(fmt.Sprintf("http://localhost:55777/%s", query))
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%s: %s", resp.Status, strings.TrimSpace(string(body)))
-	}
-	return string(body), nil
-}
-
-func setBrightness(uuid string, brightnessPct int) error {
-	_, err := request(fmt.Sprintf("set?UUID=%s&brightness=%.2f", uuid, float64(brightnessPct)/100))
-	return err
-}
-
-func getBrightness(uuid string) (int, error) {
-	body, err := request(fmt.Sprintf("get?UUID=%s&brightness", uuid))
-	if err != nil {
-		return 0, err
-	}
-	return parseBrightness(body)
-}
-
-func parseBrightness(body string) (int, error) {
-	brightnessFloat, err := strconv.ParseFloat(strings.TrimSpace(body), 64)
-	if err != nil {
-		return 0, err
-	}
-
-	return int(math.Round(brightnessFloat * 100)), nil
-}
 
 func getTargetBrightness(interpolator func(hour int, minute int) int) int {
 	now := time.Now()
@@ -57,16 +12,22 @@ func getTargetBrightness(interpolator func(hour int, minute int) int) int {
 }
 
 func smooth(uuid string, interpolator func(hour int, minute int) int) error {
-	reached, err := adjust(uuid, interpolator)
+	display, err := openDDCDisplay(uuid)
+	if err != nil {
+		return err
+	}
+	defer display.Close()
+
+	reached, err := adjust(uuid, display, interpolator)
 	if reached || err != nil {
 		return err
 	}
 
-	ticker := time.NewTicker(time.Duration(60*1000) * time.Millisecond)
+	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 
 	for range ticker.C {
-		reached, err = adjust(uuid, interpolator)
+		reached, err = adjust(uuid, display, interpolator)
 		if reached || err != nil {
 			return err
 		}
@@ -75,28 +36,35 @@ func smooth(uuid string, interpolator func(hour int, minute int) int) error {
 	return nil
 }
 
-func adjust(uuid string, interpolator func(hour int, minute int) int) (bool, error) {
-	targetBrightness := getTargetBrightness(interpolator)
-	currentBrightness, err := getBrightness(uuid)
-	fmt.Printf("%s: target=%d - current=%d\n", uuid, targetBrightness, currentBrightness)
+func adjust(uuid string, display *ddcDisplay, interpolator func(hour int, minute int) int) (bool, error) {
+	current, maximum, err := display.getVCP(vcpLuminance)
 	if err != nil {
 		return false, err
 	}
-	if currentBrightness == targetBrightness {
+	target := percentOf(getTargetBrightness(interpolator), maximum)
+	fmt.Printf("%s: target=%d - current=%d (of %d)\n", uuid, target, current, maximum)
+	if current == target {
 		fmt.Printf("%s: reached target\n", uuid)
 		return true, nil
 	}
 
-	if targetBrightness > currentBrightness {
-		currentBrightness++
-	} else {
-		currentBrightness--
-	}
-
-	if err := setBrightness(uuid, currentBrightness); err != nil {
+	next := stepToward(current, target, maximum)
+	if err := display.setVCP(vcpLuminance, next); err != nil {
 		return false, err
 	}
 
-	fmt.Printf("%s: brightness changed to %d%%\n", uuid, currentBrightness)
+	fmt.Printf("%s: brightness changed to %d (of %d)\n", uuid, next, maximum)
 	return false, nil
+}
+
+func percentOf(pct int, maximum uint16) uint16 {
+	return uint16(math.Round(float64(pct) * float64(maximum) / 100))
+}
+
+func stepToward(current, target, maximum uint16) uint16 {
+	step := max(1, percentOf(1, maximum))
+	if current < target {
+		return min(current+step, target)
+	}
+	return max(current-min(step, current), target)
 }
