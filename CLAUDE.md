@@ -3,7 +3,8 @@
 A small macOS daemon in Go that changes the brightness of external monitors over the day, over DDC/CI. It runs on Apple Silicon Macs only.
 
 ## Layout
-- `main.go`: the brightness schedules (`schedules`, display UUID → hour → percent); monitors not in the map are left alone. Also linear interpolation between a schedule's points across midnight, and a job that runs at startup and at minute 3 of every hour; a run is skipped while the previous one is still adjusting.
+- `main.go`: the brightness schedules (`schedules`, display UUID → hour → percent); monitors not in the map are left alone. Also a job that runs at startup and at minute 3 of every hour; a run is skipped while the previous one is still adjusting.
+- `schedule.go`: a schedule's brightness at a time of day, interpolated linearly between its points and across midnight, and the startup check that rejects an empty schedule or a point outside 0–23 h or 0–100 %.
 - `brightness.go`: changes a monitor's luminance by 1 % of its DDC maximum per minute until it reaches the target, working in the monitor's raw DDC units so the steps always end. Every monitor in `schedules` adjusts in parallel, and one that cannot be reached (such as a disconnected monitor) is logged and skipped.
 - `ddc.go`: DDC/CI Get/Set VCP packets, their checksums and reply parsing, with retries on a bad reply.
 - `iokit.go`: cgo into IOKit. Finds the monitor's `DCPAVServiceProxy` and does I²C through Apple's private `IOAVService` functions, which a macOS update can break.

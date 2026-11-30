@@ -6,19 +6,14 @@ import (
 	"time"
 )
 
-func getTargetBrightness(interpolator func(hour int, minute int) int) int {
-	now := time.Now()
-	return interpolator(now.Hour(), now.Minute())
-}
-
-func smooth(uuid string, interpolator func(hour int, minute int) int) error {
+func smooth(uuid string, s schedule) error {
 	display, err := openDDCDisplay(uuid)
 	if err != nil {
 		return err
 	}
 	defer display.Close()
 
-	reached, err := adjust(uuid, display, interpolator)
+	reached, err := adjust(uuid, display, s)
 	if reached || err != nil {
 		return err
 	}
@@ -27,7 +22,7 @@ func smooth(uuid string, interpolator func(hour int, minute int) int) error {
 	defer ticker.Stop()
 
 	for range ticker.C {
-		reached, err = adjust(uuid, display, interpolator)
+		reached, err = adjust(uuid, display, s)
 		if reached || err != nil {
 			return err
 		}
@@ -36,12 +31,13 @@ func smooth(uuid string, interpolator func(hour int, minute int) int) error {
 	return nil
 }
 
-func adjust(uuid string, display *ddcDisplay, interpolator func(hour int, minute int) int) (bool, error) {
+func adjust(uuid string, display *ddcDisplay, s schedule) (bool, error) {
 	current, maximum, err := display.getVCP(vcpLuminance)
 	if err != nil {
 		return false, err
 	}
-	target := percentOf(getTargetBrightness(interpolator), maximum)
+	now := time.Now()
+	target := percentOf(s.brightnessAt(now.Hour(), now.Minute()), maximum)
 	fmt.Printf("%s: target=%d - current=%d (of %d)\n", uuid, target, current, maximum)
 	if current == target {
 		fmt.Printf("%s: reached target\n", uuid)
