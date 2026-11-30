@@ -31,7 +31,11 @@ func adjust(uuid string, display *ddcDisplay, s schedule) (bool, error) {
 		return false, err
 	}
 	now := time.Now()
-	target := percentOf(s.brightnessAt(now.Hour(), now.Minute()), maximum)
+	pct, err := s.brightnessAt(homeLocation, now)
+	if err != nil {
+		return false, err
+	}
+	target := percentOf(pct, maximum)
 	log.Printf("%s: target=%d - current=%d (of %d)", uuid, target, current, maximum)
 	if current == target {
 		log.Printf("%s: reached target", uuid)
