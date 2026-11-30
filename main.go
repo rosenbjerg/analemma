@@ -71,7 +71,7 @@ func main() {
 	}
 	fmt.Println()
 
-	c := cron.New()
+	c := cron.New(cron.WithChain(cron.SkipIfStillRunning(cron.DefaultLogger)))
 	_, err := c.AddFunc("3 * * * *", adjustBrightness)
 	if err != nil {
 		log.Fatalf("Error scheduling cron job: %s\n", err)
