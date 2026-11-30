@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"sort"
-	"time"
 
 	"github.com/robfig/cron/v3"
 )
@@ -71,18 +70,14 @@ func main() {
 	}
 	fmt.Println()
 
-	c := cron.New(cron.WithChain(cron.SkipIfStillRunning(cron.DefaultLogger)))
-	_, err := c.AddFunc("3 * * * *", adjustBrightness)
-	if err != nil {
+	job := cron.NewChain(cron.SkipIfStillRunning(cron.DefaultLogger)).Then(cron.FuncJob(adjustBrightness))
+	c := cron.New()
+	if _, err := c.AddJob("3 * * * *", job); err != nil {
 		log.Fatalf("Error scheduling cron job: %s\n", err)
 	}
-
-	if time.Now().Minute() < 60-durationMinutes {
-		adjustBrightness()
-	}
-
 	c.Start()
-	defer c.Stop()
 
-	select {} // Block to allow cron jobs to run
+	job.Run()
+
+	select {}
 }
