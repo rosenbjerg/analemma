@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -34,13 +35,16 @@ func getBrightness() (int, error) {
 		return 0, err
 	}
 
-	outputStr := strings.TrimSpace(string(body))
-	brightnessFloat, err := strconv.ParseFloat(outputStr, 64)
+	return parseBrightness(string(body))
+}
+
+func parseBrightness(body string) (int, error) {
+	brightnessFloat, err := strconv.ParseFloat(strings.TrimSpace(body), 64)
 	if err != nil {
 		return 0, err
 	}
 
-	return int(brightnessFloat * 100), nil
+	return int(math.Round(brightnessFloat * 100)), nil
 }
 
 func getTargetBrightness(interpolator func(hour int, minute int) int) int {
