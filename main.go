@@ -23,18 +23,37 @@ var schedules = map[string]schedule{
 	},
 }
 
-func adjustBrightness() {
+var adjusting sync.Mutex
+
+func adjustBrightness(jump bool) {
+	if !adjusting.TryLock() {
+		log.Println("Skipping run: the previous one is still adjusting")
+		return
+	}
+	defer adjusting.Unlock()
+
 	var wg sync.WaitGroup
 	for uuid, s := range schedules {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := fadeToSchedule(uuid, s); err != nil {
+			if err := fadeToSchedule(uuid, s, jump); err != nil {
 				log.Printf("%s: error adjusting brightness: %s", uuid, err)
 			}
 		}()
 	}
 	wg.Wait()
+}
+
+func adjustAfterWaking() {
+	ticker := time.NewTicker(time.Minute)
+	for last := time.Now(); ; last = time.Now() {
+		<-ticker.C
+		if sleptSince(last) {
+			log.Println("Woke from sleep")
+			adjustBrightness(true)
+		}
+	}
 }
 
 func main() {
@@ -51,14 +70,14 @@ func main() {
 		log.Printf("Schedule for %s today: %s", uuid, formatPoints(points))
 	}
 
-	job := cron.NewChain(cron.SkipIfStillRunning(cron.DefaultLogger)).Then(cron.FuncJob(adjustBrightness))
 	c := cron.New()
-	if _, err := c.AddJob("3 * * * *", job); err != nil {
+	if _, err := c.AddFunc("3 * * * *", func() { adjustBrightness(false) }); err != nil {
 		log.Fatalf("Error scheduling cron job: %s", err)
 	}
 	c.Start()
+	go adjustAfterWaking()
 
-	job.Run()
+	adjustBrightness(true)
 
 	select {}
 }
