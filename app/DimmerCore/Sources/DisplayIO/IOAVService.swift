@@ -85,7 +85,7 @@ private func parentName(_ entry: io_registry_entry_t) -> String? {
     defer { IOObjectRelease(parent) }
     var name = [CChar](repeating: 0, count: 128)
     guard IORegistryEntryGetName(parent, &name) == KERN_SUCCESS else { return nil }
-    return String(cString: name)
+    return String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
 }
 
 private func number(_ value: Any?) -> Int64? {

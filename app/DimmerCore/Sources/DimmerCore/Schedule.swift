@@ -252,3 +252,23 @@ public func formatPoints(_ points: [ResolvedPoint]) -> String {
         return String(format: "%02d:%02d %.0f%%", minutes / 60, minutes % 60, point.pct)
     }.joined(separator: " ")
 }
+
+extension Schedule {
+    public func nextPoint(after date: Date, at location: Location, calendar: Calendar = .current) throws(SunError) -> Date {
+        let now = timeOfDay(date, calendar: calendar)
+        if let next = try resolve(at: location, on: date, calendar: calendar).map(\.at).filter({ $0 > now }).min() {
+            return date.at(next, calendar: calendar)
+        }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: date)!
+        let first = try resolve(at: location, on: tomorrow, calendar: calendar).map(\.at).min()!
+        return tomorrow.at(first, calendar: calendar)
+    }
+}
+
+extension Date {
+    fileprivate func at(_ timeOfDay: TimeInterval, calendar: Calendar) -> Date {
+        let seconds = Int(timeOfDay)
+        return calendar.date(bySettingHour: seconds / 3600, minute: seconds / 60 % 60, second: seconds % 60, of: self)
+            ?? calendar.startOfDay(for: self).addingTimeInterval(timeOfDay)
+    }
+}

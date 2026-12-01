@@ -56,3 +56,13 @@ public actor DDCDisplay {
         return data
     }
 }
+
+extension DDCDisplay: BrightnessDevice {
+    public func read() async throws(DDCError) -> (current: UInt16, maximum: UInt16) {
+        try await getVCP(DDC.vcpLuminance)
+    }
+
+    public func write(_ value: UInt16) async throws(DDCError) {
+        try await setVCP(DDC.vcpLuminance, value)
+    }
+}
