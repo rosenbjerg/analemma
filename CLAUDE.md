@@ -21,5 +21,10 @@ A small macOS daemon in Go that changes the brightness of external monitors over
 - `go test ./...` runs the tests.
 - The CodeAlta sandbox cannot open the DDC service, so the daemon there fails with "cannot open the display's DDC service". Check DDC behaviour by running it outside the sandbox.
 
+## Swift app
+The Go daemon is being ported to a Swift menu bar app in `app/`; the Go code stays until the app replaces it.
+- `app/DimmerCore/`: a SwiftPM package with the logic, no UI. `Sources/DimmerCore/Sun.swift` ports `sun.go`; times of day are `TimeInterval` seconds since local midnight in the calendar passed in.
+- `swift test` in `app/DimmerCore` runs its tests. In the CodeAlta sandbox, run `swift test --disable-sandbox --build-system native`: SwiftPM cannot start its own sandbox there, and the default build system cannot link.
+
 ## Git
 - Work and commit straight on `main`; this project uses no branches.
