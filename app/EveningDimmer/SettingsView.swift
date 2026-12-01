@@ -4,7 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var draft = DimmerCore.Settings.seed
-    @State private var selected: String?
+    @State private var chosen: String?
     @State private var saveError: String?
 
     var body: some View {
@@ -18,8 +18,8 @@ struct SettingsView: View {
                     Text("No monitor has a schedule. Add one from the menu bar.").foregroundStyle(.secondary)
                 } else {
                     Section("Monitor") {
-                        Picker("Monitor", selection: $selected) {
-                            ForEach(draft.displays.sorted { $0.value.name < $1.value.name }, id: \.key) { uuid, display in
+                        Picker("Monitor", selection: Binding(get: { selected }, set: { chosen = $0 })) {
+                            ForEach(displaysByName, id: \.key) { uuid, display in
                                 Text(display.name).tag(Optional(uuid))
                             }
                         }
@@ -28,7 +28,6 @@ struct SettingsView: View {
                             LabeledContent("UUID", value: uuid).textSelection(.enabled)
                             Button("Remove schedule", role: .destructive) {
                                 draft.displays[uuid] = nil
-                                selected = draft.displays.keys.sorted().first
                             }
                         }
                     }
@@ -63,6 +62,14 @@ struct SettingsView: View {
         .onChange(of: draft) { saveError = nil }
     }
 
+    private var displaysByName: [(key: String, value: DisplaySettings)] {
+        draft.displays.sorted { $0.value.name < $1.value.name }
+    }
+
+    private var selected: String? {
+        chosen.flatMap { draft.displays[$0] == nil ? nil : $0 } ?? displaysByName.first?.key
+    }
+
     private var validationError: String? {
         let ordered = draft.displays.sorted { ($0.key == selected ? 0 : 1, $0.value.name) < ($1.key == selected ? 0 : 1, $1.value.name) }
         for (_, display) in ordered {
@@ -85,9 +92,6 @@ struct SettingsView: View {
 
     private func load(_ settings: DimmerCore.Settings) {
         draft = settings
-        if selected.flatMap({ settings.displays[$0] }) == nil {
-            selected = settings.displays.sorted { $0.value.name < $1.value.name }.first?.key
-        }
     }
 
     private func save() {
