@@ -24,6 +24,8 @@ A small macOS daemon in Go that changes the brightness of external monitors over
 ## Swift app
 The Go daemon is being ported to a Swift menu bar app in `app/`; the Go code stays until the app replaces it.
 - `app/DimmerCore/`: a SwiftPM package with the logic, no UI. `Sources/DimmerCore/Sun.swift` ports `sun.go`; times of day are `TimeInterval` seconds since local midnight in the calendar passed in.
+- `Schedule.swift` ports `schedule.go` as `Codable` data: a `Point` is a `Level` (winter/summer percent) at an `Anchor`, which is a base (a `ClockTime` or a `SunEvent`), then an offset in minutes, then `notBefore`/`notAfter` bounds, always applied in that order. The helpers read like the Go: `.pct(10).at(.sunset.between("18:00", "20:30"))`, `.pct(20).at(.sunrise.plus(minutes: 60).notBefore("07:30"))`. A malformed `HH:MM` string literal traps; in JSON it fails to decode. `validate` throws a `ScheduleError` with the Go checks, plus a `notBefore` later than `notAfter`.
+- `Settings.swift`: the contents of `settings.json` (location, and display UUID → name and schedule) and `Settings.seed`, the location and home schedule of `main.go` the app starts with.
 - `swift test` in `app/DimmerCore` runs its tests. In the CodeAlta sandbox, run `swift test --disable-sandbox --build-system native`: SwiftPM cannot start its own sandbox there, and the default build system cannot link.
 
 ## Git

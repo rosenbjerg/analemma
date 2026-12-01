@@ -1,0 +1,115 @@
+import Foundation
+import Testing
+@testable import DimmerCore
+
+@Test(arguments: [
+    (4, 0, 10), (7, 0, 25), (10, 0, 40), (16, 0, 20),
+    (22, 0, 0), (23, 0, 1), (0, 0, 3), (3, 30, 9),
+])
+func brightnessAtClockPoints(hour: Int, minute: Int, want: Int) throws {
+    let schedule = Schedule(points: [.pct(10).at("04:00"), .pct(40).at("10:00"), .pct(0).at("22:00")])
+    #expect(try schedule.brightnessAt(aalborg, date(2026, 3, 1, hour, minute), calendar: copenhagen) == want)
+}
+
+@Test func brightnessAtWithOnePointIsConstant() throws {
+    let schedule = Schedule(points: [.pct(30).at(.solarNoon)])
+    for hour in 0..<24 {
+        #expect(try schedule.brightnessAt(aalborg, date(2026, 3, 1, hour), calendar: copenhagen) == 30)
+    }
+}
+
+@Test(arguments: [
+    ("clock", Anchor("07:30"), hm(7, 30)),
+    ("plus", Anchor.sunrise.plus(minutes: 60), hm(6, 0)),
+    ("minus", Anchor.sunset.minus(minutes: 90), hm(20, 30)),
+    ("notBefore holds", Anchor.sunrise.notBefore("07:30"), hm(7, 30)),
+    ("notBefore passes", Anchor.sunrise.notBefore("04:00"), hm(5, 0)),
+    ("notAfter holds", Anchor.sunset.notAfter("20:30"), hm(20, 30)),
+    ("notAfter passes", Anchor.sunset.notAfter("23:00"), hm(22, 0)),
+    ("between holds", Anchor.sunset.between("18:00", "20:30"), hm(20, 30)),
+    ("between passes", Anchor.sunrise.between("04:00", "06:00"), hm(5, 0)),
+    ("offset then bounds", Anchor.sunrise.plus(minutes: 60).notBefore("07:30"), hm(7, 30)),
+])
+func anchors(name: String, anchor: Anchor, want: TimeInterval) {
+    #expect(anchor.time(in: SunTimes(sunrise: hm(5, 0), sunset: hm(22, 0))) == want, "\(name)")
+}
+
+@Test(arguments: [
+    (Point.pct(20), 0.0, 20.0), (Point.pct(20), 1, 20),
+    (Point.pct(25, 35), 0, 25), (Point.pct(25, 35), 0.5, 30), (Point.pct(25, 35), 1, 35),
+] as [(Level, Double, Double)])
+func levels(level: Level, season: Double, want: Double) {
+    #expect(level.forSeason(season) == want)
+}
+
+@Test(arguments: ["7:3o", "19", "24:00", "12:60", "12:5", "", "+1:30"])
+func malformedClockTimesAreRejected(hhmm: String) {
+    #expect(ClockTime(hhmm) == nil)
+    let json = Data(#"{"base": {"clock": "\#(hhmm)"}}"#.utf8)
+    #expect(throws: DecodingError.self) { try JSONDecoder().decode(Anchor.self, from: json) }
+}
+
+@Test func clockTimesAcceptOneDigitHours() {
+    #expect(ClockTime("7:30") == ClockTime(hour: 7, minute: 30))
+}
+
+@Test func resolveWrapsPointsAroundMidnight() throws {
+    let schedule = Schedule(points: [.pct(5).at(Anchor("22:00").plus(minutes: 180)), .pct(5).at(Anchor("01:00").minus(minutes: 120))])
+    let points = try schedule.resolve(at: aalborg, on: date(2026, 3, 1), calendar: copenhagen)
+    #expect(points.map(\.at) == [hm(1, 0), hm(23, 0)], "\(formatPoints(points))")
+}
+
+@Test func seededSchedulesValidate() throws {
+    for (_, display) in Settings.seed.displays {
+        try display.schedule.validate(at: Settings.seed.location, from: date(2026, 1, 1), calendar: copenhagen)
+    }
+}
+
+@Test(arguments: [
+    ("empty", Schedule(points: []), aalborg),
+    ("negative percent", Schedule(points: [.pct(-1).at("05:00")]), aalborg),
+    ("over 100 percent", Schedule(points: [.pct(20, 101).at("05:00")]), aalborg),
+    ("reversed between", Schedule(points: [.pct(10).at(.sunset.between("20:30", "18:00"))]), aalborg),
+    ("out of order in winter", Schedule(points: [.pct(20).at("19:00"), .pct(10).at(.sunset), .pct(3).at("23:00")]), aalborg),
+    ("no sunset in summer", Schedule(points: [.pct(10).at(.sunset)]), tromso),
+])
+func validateRejects(name: String, schedule: Schedule, location: Location) {
+    #expect(throws: ScheduleError.self, "\(name)") {
+        try schedule.validate(at: location, from: date(2026, 1, 1), calendar: copenhagen)
+    }
+}
+
+@Test func outOfOrderMessageNamesTheDayAndPoints() throws {
+    let schedule = Schedule(points: [.pct(20).at("19:00"), .pct(10).at(.sunset), .pct(3).at("23:00")])
+    let error = #expect(throws: ScheduleError.self) {
+        try schedule.validate(at: aalborg, from: date(2026, 1, 1), calendar: copenhagen)
+    }
+    #expect(error?.description.hasPrefix("on 2026-01-01 the points are out of their listed order: 19:00 20% 15:") == true)
+}
+
+@Test func settingsRoundTripThroughJSON() throws {
+    let data = try JSONEncoder().encode(Settings.seed)
+    #expect(try JSONDecoder().decode(Settings.self, from: data) == Settings.seed)
+}
+
+@Test func settingsDecodeThePlannedFormat() throws {
+    let json = Data("""
+    {
+      "location": { "lat": 57.05, "lon": 9.92 },
+      "displays": {
+        "830CE6CB-A5F4-4640-B60B-9E712AB3739F": {
+          "name": "Home monitor",
+          "schedule": { "points": [
+            { "at": { "base": { "sun": "dawn" }, "notBefore": "06:00" }, "level": { "winter": 3, "summer": 3 } },
+            { "at": { "base": { "clock": "22:00" }, "offset": -30 }, "level": { "winter": 3, "summer": 5 } }
+          ] }
+        }
+      }
+    }
+    """.utf8)
+    let settings = try JSONDecoder().decode(Settings.self, from: json)
+    #expect(settings.displays[Settings.homeMonitorUUID]?.schedule.points == [
+        .pct(3).at(.dawn.notBefore("06:00")),
+        .pct(3, 5).at(Anchor("22:00").minus(minutes: 30)),
+    ])
+}
