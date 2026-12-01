@@ -4,6 +4,7 @@ import SwiftUI
 
 struct MenuView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -19,6 +20,10 @@ struct MenuView: View {
             Divider()
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
             HStack {
+                Button("Schedules…") {
+                    NSApplication.shared.activate()
+                    openSettings()
+                }
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }

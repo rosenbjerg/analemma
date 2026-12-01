@@ -1,0 +1,224 @@
+import DimmerCore
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var draft = DimmerCore.Settings.seed
+    @State private var selected: String?
+    @State private var saveError: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section("Location") {
+                    TextField("Latitude", value: $draft.location.lat, format: .number.precision(.fractionLength(0...4)))
+                    TextField("Longitude", value: $draft.location.lon, format: .number.precision(.fractionLength(0...4)))
+                }
+                if draft.displays.isEmpty {
+                    Text("No monitor has a schedule. Add one from the menu bar.").foregroundStyle(.secondary)
+                } else {
+                    Section("Monitor") {
+                        Picker("Monitor", selection: $selected) {
+                            ForEach(draft.displays.sorted { $0.value.name < $1.value.name }, id: \.key) { uuid, display in
+                                Text(display.name).tag(Optional(uuid))
+                            }
+                        }
+                        if let uuid = selected, let display = Binding($draft.displays[uuid]) {
+                            TextField("Name", text: display.name)
+                            LabeledContent("UUID", value: uuid).textSelection(.enabled)
+                            Button("Remove schedule", role: .destructive) {
+                                draft.displays[uuid] = nil
+                                selected = draft.displays.keys.sorted().first
+                            }
+                        }
+                    }
+                    if let uuid = selected, let display = Binding($draft.displays[uuid]) {
+                        PointsEditor(points: display.schedule.points)
+                        Section("Today") {
+                            Text(preview(display.wrappedValue.schedule)).monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            Divider()
+            HStack {
+                if let error = validationError ?? saveError {
+                    Text(error).foregroundStyle(.red).font(.callout)
+                }
+                Spacer()
+                Button("Revert") { load(model.settings) }
+                    .disabled(draft == model.settings)
+                Button("Save") { save() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(draft == model.settings || validationError != nil)
+            }
+            .padding()
+        }
+        .frame(minWidth: 560, minHeight: 600)
+        .onAppear { load(model.settings) }
+        .onChange(of: model.settings) { old, new in
+            if draft == old { load(new) }
+        }
+        .onChange(of: draft) { saveError = nil }
+    }
+
+    private var validationError: String? {
+        let ordered = draft.displays.sorted { ($0.key == selected ? 0 : 1, $0.value.name) < ($1.key == selected ? 0 : 1, $1.value.name) }
+        for (_, display) in ordered {
+            do {
+                try display.schedule.validate(at: draft.location, from: Date())
+            } catch {
+                return "\(display.name): \(error.description)"
+            }
+        }
+        return nil
+    }
+
+    private func preview(_ schedule: Schedule) -> String {
+        do {
+            return formatPoints(try schedule.resolve(at: draft.location, on: Date()))
+        } catch {
+            return error.description
+        }
+    }
+
+    private func load(_ settings: DimmerCore.Settings) {
+        draft = settings
+        if selected.flatMap({ settings.displays[$0] }) == nil {
+            selected = settings.displays.sorted { $0.value.name < $1.value.name }.first?.key
+        }
+    }
+
+    private func save() {
+        saveError = model.save(draft)
+    }
+}
+
+private struct PointsEditor: View {
+    @Binding var points: [Point]
+
+    var body: some View {
+        ForEach(points.indices, id: \.self) { i in
+            Section {
+                PointEditor(point: Binding(
+                    get: { i < points.count ? points[i] : .pct(0).at("00:00") },
+                    set: { if i < points.count { points[i] = $0 } }))
+                HStack {
+                    Button("Move up", systemImage: "arrow.up") { points.swapAt(i, i - 1) }
+                        .disabled(i == 0)
+                    Button("Move down", systemImage: "arrow.down") { points.swapAt(i, i + 1) }
+                        .disabled(i == points.count - 1)
+                    Spacer()
+                    Button("Delete", systemImage: "trash", role: .destructive) { points.remove(at: i) }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+            } header: {
+                Text("Point \(i + 1)")
+            }
+        }
+        Section {
+            Button("Add point", systemImage: "plus") { points.append(.pct(10).at("12:00")) }
+        }
+    }
+}
+
+private struct PointEditor: View {
+    @Binding var point: Point
+
+    private enum Base: Hashable {
+        case clock
+        case sun(SunEvent)
+    }
+
+    var body: some View {
+        Picker("At", selection: base) {
+            Text("A clock time").tag(Base.clock)
+            ForEach(SunEvent.allCases, id: \.self) { event in
+                Text(event.label).tag(Base.sun(event))
+            }
+        }
+        if case .clock(let time) = point.at.base {
+            ClockPicker(label: "Time", time: Binding(get: { time }, set: { point.at.base = .clock($0) }))
+        }
+        LabeledContent("Shifted by") {
+            HStack {
+                TextField("Minutes", value: $point.at.offset, format: .number).labelsHidden().frame(width: 60)
+                Text("min")
+            }
+        }
+        OptionalClockPicker(label: "Not before", time: $point.at.notBefore)
+        OptionalClockPicker(label: "Not after", time: $point.at.notAfter)
+        LabeledContent("Brightness") {
+            HStack {
+                TextField("Winter", value: $point.level.winter, format: .number).frame(width: 50)
+                Text("% in winter,")
+                TextField("Summer", value: $point.level.summer, format: .number).frame(width: 50)
+                Text("% in summer")
+            }
+            .labelsHidden()
+        }
+    }
+
+    private var base: Binding<Base> {
+        Binding {
+            switch point.at.base {
+            case .clock: .clock
+            case .sun(let event): .sun(event)
+            }
+        } set: { base in
+            switch base {
+            case .clock: point.at.base = .clock("12:00")
+            case .sun(let event): point.at.base = .sun(event)
+            }
+        }
+    }
+}
+
+private struct OptionalClockPicker: View {
+    let label: String
+    @Binding var time: ClockTime?
+
+    var body: some View {
+        Toggle(label, isOn: Binding(get: { time != nil }, set: { time = $0 ? (time ?? "12:00") : nil }))
+        if let current = time {
+            ClockPicker(label: "", time: Binding(get: { current }, set: { time = $0 }))
+        }
+    }
+}
+
+private struct ClockPicker: View {
+    let label: String
+    @Binding var time: ClockTime
+
+    var body: some View {
+        DatePicker(label, selection: date, displayedComponents: .hourAndMinute)
+    }
+
+    private var date: Binding<Date> {
+        Binding {
+            let calendar = Calendar.current
+            let today = Date()
+            return calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: today)
+                ?? calendar.startOfDay(for: today).addingTimeInterval(time.seconds)
+        } set: { date in
+            let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+            if let time = ClockTime(hour: components.hour ?? 0, minute: components.minute ?? 0) {
+                self.time = time
+            }
+        }
+    }
+}
+
+extension SunEvent {
+    var label: String {
+        switch self {
+        case .dawn: "Dawn"
+        case .sunrise: "Sunrise"
+        case .solarNoon: "Solar noon"
+        case .sunset: "Sunset"
+        case .dusk: "Dusk"
+        }
+    }
+}

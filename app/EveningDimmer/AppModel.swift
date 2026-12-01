@@ -76,7 +76,23 @@ final class AppModel {
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
+    func save(_ settings: Settings) -> String? {
+        for display in settings.displays.values {
+            do {
+                try display.schedule.validate(at: settings.location, from: Date())
+            } catch {
+                return "\(display.name): \(error.description)"
+            }
+        }
+        let changed = Set(settings.displays.keys).union(self.settings.displays.keys).filter { uuid in
+            settings.location != self.settings.location || settings.displays[uuid] != self.settings.displays[uuid]
+        }
+        apply(settings, restarting: changed)
+        return message
+    }
+
     private func apply(_ settings: Settings, restarting uuids: some Sequence<String>) {
+        message = nil
         do {
             try store.save(settings)
         } catch {
