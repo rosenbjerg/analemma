@@ -3,8 +3,8 @@ import Foundation
 import os
 
 struct SettingsStore {
-    let url = URL.applicationSupportDirectory.appending(components: "EveningDimmer", "settings.json")
-    private let log = Logger(subsystem: "dk.evening-dimmer", category: "settings")
+    let url = URL.applicationSupportDirectory.appending(components: "Analemma", "settings.json")
+    private let log = Logger(subsystem: "dk.analemma", category: "settings")
 
     func load() -> (Settings, error: String?) {
         guard FileManager.default.fileExists(atPath: url.path) else {

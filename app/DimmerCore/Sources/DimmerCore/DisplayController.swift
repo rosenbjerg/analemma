@@ -36,7 +36,7 @@ public actor DisplayController {
     private let open: @Sendable () async throws(DDCError) -> any BrightnessDevice
     private let now: @Sendable () -> Date
     private let onChange: @Sendable (Status) -> Void
-    private let log = Logger(subsystem: "dk.evening-dimmer", category: "controller")
+    private let log = Logger(subsystem: "dk.analemma", category: "controller")
 
     private var device: (any BrightnessDevice)?
     private var maximum: UInt16?

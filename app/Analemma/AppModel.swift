@@ -22,7 +22,7 @@ final class AppModel {
     private var connected: [String: String] = [:]
 
     @ObservationIgnored private let store = SettingsStore()
-    @ObservationIgnored private let log = Logger(subsystem: "dk.evening-dimmer", category: "app")
+    @ObservationIgnored private let log = Logger(subsystem: "dk.analemma", category: "app")
     @ObservationIgnored private var controllers: [String: (controller: DisplayController, task: Task<Void, Never>, generation: Int)] = [:]
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []

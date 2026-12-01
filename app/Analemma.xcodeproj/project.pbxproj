@@ -12,13 +12,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		D2A57DC1D883FD21FB995169 /* EveningDimmer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EveningDimmer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D2A57DC1D883FD21FB995169 /* Analemma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Analemma.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		63AD9D34F3503826E5F649AE /* EveningDimmer */ = {
+		63AD9D34F3503826E5F649AE /* Analemma */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = EveningDimmer;
+			path = Analemma;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -39,7 +39,7 @@
 		86024CAD1E83101D97359D73 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				D2A57DC1D883FD21FB995169 /* EveningDimmer.app */,
+				D2A57DC1D883FD21FB995169 /* Analemma.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -47,7 +47,7 @@
 		DB0F6F37EBEB6EA094891243 = {
 			isa = PBXGroup;
 			children = (
-				63AD9D34F3503826E5F649AE /* EveningDimmer */,
+				63AD9D34F3503826E5F649AE /* Analemma */,
 				86024CAD1E83101D97359D73 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -55,9 +55,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		42AEFBAE01D2DFD981F7DA7D /* EveningDimmer */ = {
+		42AEFBAE01D2DFD981F7DA7D /* Analemma */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = DD5B959833E219C36151D647 /* Build configuration list for PBXNativeTarget "EveningDimmer" */;
+			buildConfigurationList = DD5B959833E219C36151D647 /* Build configuration list for PBXNativeTarget "Analemma" */;
 			buildPhases = (
 				F2AB5FB218DA8B84623F4557 /* Sources */,
 				4F6F5CC3FCCF73F75AE9CCF4 /* Frameworks */,
@@ -68,15 +68,15 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				63AD9D34F3503826E5F649AE /* EveningDimmer */,
+				63AD9D34F3503826E5F649AE /* Analemma */,
 			);
-			name = EveningDimmer;
+			name = Analemma;
 			packageProductDependencies = (
 				A6AE30A5C483F59600A72E22 /* DimmerCore */,
 				27B205035C328B16D8C8329C /* DisplayIO */,
 			);
-			productName = EveningDimmer;
-			productReference = D2A57DC1D883FD21FB995169 /* EveningDimmer.app */;
+			productName = Analemma;
+			productReference = D2A57DC1D883FD21FB995169 /* Analemma.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -94,7 +94,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 2CA666E9AB7FD185F98B8152 /* Build configuration list for PBXProject "EveningDimmer" */;
+			buildConfigurationList = 2CA666E9AB7FD185F98B8152 /* Build configuration list for PBXProject "Analemma" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -111,7 +111,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				42AEFBAE01D2DFD981F7DA7D /* EveningDimmer */,
+				42AEFBAE01D2DFD981F7DA7D /* Analemma */,
 			);
 		};
 /* End PBXProject section */
@@ -140,7 +140,7 @@
 		22F75101C717335ACF4089A0 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = EveningDimmer/EveningDimmer.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Analemma/Analemma.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -148,7 +148,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Evening Dimmer";
+				INFOPLIST_KEY_CFBundleDisplayName = Analemma;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -156,7 +156,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "dk.evening-dimmer";
+				PRODUCT_BUNDLE_IDENTIFIER = "dk.analemma";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 6.0;
 			};
@@ -202,7 +202,7 @@
 		FA7C752E798F561D7D156D98 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = EveningDimmer/EveningDimmer.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Analemma/Analemma.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -210,7 +210,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Evening Dimmer";
+				INFOPLIST_KEY_CFBundleDisplayName = Analemma;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -218,7 +218,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "dk.evening-dimmer";
+				PRODUCT_BUNDLE_IDENTIFIER = "dk.analemma";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 6.0;
 			};
@@ -227,7 +227,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		2CA666E9AB7FD185F98B8152 /* Build configuration list for PBXProject "EveningDimmer" */ = {
+		2CA666E9AB7FD185F98B8152 /* Build configuration list for PBXProject "Analemma" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				2D53B50AE2273FABAAF8B8FA /* Debug */,
@@ -236,7 +236,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		DD5B959833E219C36151D647 /* Build configuration list for PBXNativeTarget "EveningDimmer" */ = {
+		DD5B959833E219C36151D647 /* Build configuration list for PBXNativeTarget "Analemma" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				FA7C752E798F561D7D156D98 /* Debug */,

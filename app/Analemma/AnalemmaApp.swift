@@ -1,11 +1,11 @@
 import SwiftUI
 
 @main
-struct EveningDimmerApp: App {
+struct AnalemmaApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        MenuBarExtra("Evening Dimmer", systemImage: "sun.horizon") {
+        MenuBarExtra("Analemma", systemImage: "sun.horizon") {
             MenuView()
                 .environment(model)
         }
