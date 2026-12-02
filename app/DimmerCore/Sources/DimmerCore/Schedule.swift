@@ -236,6 +236,13 @@ public struct Schedule: Codable, Equatable, Sendable {
         let elapsed = (now - start.at + day).truncatingRemainder(dividingBy: day)
         return Int(start.pct + (end.pct - start.pct) * elapsed / span)
     }
+
+    public func curve(at location: Location, on date: Date, calendar: Calendar = .current) throws(SunError) -> [ResolvedPoint] {
+        let points = try resolve(at: location, on: date, calendar: calendar).sorted { $0.at < $1.at }
+        guard let first = points.first, let last = points.last else { return [] }
+        let midnight = last.pct + (first.pct - last.pct) * (day - last.at) / (first.at + day - last.at)
+        return [ResolvedPoint(at: 0, pct: midnight)] + points + [ResolvedPoint(at: day, pct: midnight)]
+    }
 }
 
 func inListedOrder(_ points: [ResolvedPoint]) -> Bool {

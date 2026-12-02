@@ -66,10 +66,14 @@ struct SettingsView: View {
                         draft.displays[uuid] = nil
                     }
                 }
-                PointsEditor(points: display.schedule.points)
-                Section("Today") {
-                    Text(preview(display.wrappedValue.schedule)).monospacedDigit()
+                Section("Brightness") {
+                    ScheduleChart(schedule: display.wrappedValue.schedule, location: draft.location)
+                    Text(preview(display.wrappedValue.schedule))
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
+                PointsEditor(points: display.schedule.points)
             } else {
                 Section {
                     LabeledContent("UUID", value: uuid).textSelection(.enabled)

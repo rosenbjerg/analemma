@@ -18,6 +18,22 @@ func brightnessAtClockPoints(hour: Int, minute: Int, want: Int) throws {
     }
 }
 
+@Test func curveRunsFromMidnightToMidnight() throws {
+    let schedule = Schedule(points: [.pct(10).at("04:00"), .pct(0).at("22:00"), .pct(40).at("10:00")])
+    let curve = try schedule.curve(at: aalborg, on: date(2026, 3, 1), calendar: copenhagen)
+    #expect(curve.map(\.at) == [0, hm(4, 0), hm(10, 0), hm(22, 0), hm(24, 0)])
+    #expect(curve.map(\.pct) == [10.0 / 3, 10, 40, 0, 10.0 / 3])
+}
+
+@Test func curveWithoutPointsIsEmpty() throws {
+    #expect(try Schedule(points: []).curve(at: aalborg, on: date(2026, 3, 1), calendar: copenhagen).isEmpty)
+}
+
+@Test func curveWithOnePointIsFlat() throws {
+    let curve = try Schedule(points: [.pct(30).at("12:00")]).curve(at: aalborg, on: date(2026, 3, 1), calendar: copenhagen)
+    #expect(curve.map(\.pct) == [30, 30, 30])
+}
+
 @Test(arguments: [
     ("clock", Anchor("07:30"), hm(7, 30)),
     ("plus", Anchor.sunrise.plus(minutes: 60), hm(6, 0)),
