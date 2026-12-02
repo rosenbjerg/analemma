@@ -20,10 +20,7 @@ struct MenuView: View {
             Divider()
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
             HStack {
-                Button("Schedules…") {
-                    NSApplication.shared.activate()
-                    openSettings()
-                }
+                Button("Schedules…") { showSchedules(openSettings) }
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
@@ -36,13 +33,23 @@ struct MenuView: View {
 private struct DisplayRow: View {
     let row: AppModel.Row
     @Environment(AppModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
     @State private var dragged: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(row.name).font(.headline)
+            HStack {
+                Text(row.name).font(.headline)
+                Spacer()
+                if row.isScheduled {
+                    Button("Edit schedule", systemImage: "slider.horizontal.3") { editSchedule() }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Edit schedule")
+                }
+            }
             if !row.isScheduled {
-                Button("Add schedule") { model.addSchedule(for: row) }
+                Button("Set up schedule…") { editSchedule() }
             } else if let error = model.scheduleErrors[row.uuid] {
                 Text("Schedule error: \(error)").font(.caption).foregroundStyle(.red)
             } else {
@@ -64,6 +71,16 @@ private struct DisplayRow: View {
             }
         }
     }
+
+    private func editSchedule() {
+        model.settingsPage = .display(row.uuid)
+        showSchedules(openSettings)
+    }
+}
+
+@MainActor private func showSchedules(_ openSettings: OpenSettingsAction) {
+    NSApplication.shared.activate()
+    openSettings()
 }
 
 private struct StatusLine: View {

@@ -11,7 +11,13 @@ final class AppModel {
         var uuid: String
         var name: String
         var isScheduled: Bool
+        var isConnected: Bool
         var id: String { uuid }
+    }
+
+    enum SettingsPage: Hashable {
+        case location
+        case display(String)
     }
 
     private(set) var settings: Settings
@@ -19,7 +25,8 @@ final class AppModel {
     private(set) var scheduleErrors: [String: String] = [:]
     private(set) var message: String?
     private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
-    private var connected: [String: String] = [:]
+    private(set) var connected: [String: String] = [:]
+    var settingsPage: SettingsPage?
 
     @ObservationIgnored private let store = SettingsStore()
     @ObservationIgnored private let log = Logger(subsystem: "dk.analemma", category: "app")
@@ -37,18 +44,15 @@ final class AppModel {
         observeSystem()
     }
 
-    var rows: [Row] {
+    var rows: [Row] { rows(for: settings) }
+
+    func rows(for settings: Settings) -> [Row] {
         let uuids = Set(connected.keys).union(settings.displays.keys)
         return uuids.map { uuid in
-            Row(uuid: uuid, name: settings.displays[uuid]?.name ?? connected[uuid] ?? uuid, isScheduled: settings.displays[uuid] != nil)
+            Row(uuid: uuid, name: settings.displays[uuid]?.name ?? connected[uuid] ?? uuid,
+                isScheduled: settings.displays[uuid] != nil, isConnected: connected[uuid] != nil)
         }
         .sorted { ($0.name, $0.uuid) < ($1.name, $1.uuid) }
-    }
-
-    func addSchedule(for row: Row) {
-        var settings = settings
-        settings.displays[row.uuid] = DisplaySettings(name: row.name, schedule: Settings.defaultSchedule)
-        apply(settings, restarting: [row.uuid])
     }
 
     func setManual(_ pct: Int, for uuid: String) {

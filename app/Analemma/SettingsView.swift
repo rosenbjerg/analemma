@@ -4,42 +4,23 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var draft = DimmerCore.Settings.seed
-    @State private var chosen: String?
     @State private var saveError: String?
 
     var body: some View {
         VStack(spacing: 0) {
-            Form {
-                Section("Location") {
-                    TextField("Latitude", value: $draft.location.lat, format: .number.precision(.fractionLength(0...4)))
-                    TextField("Longitude", value: $draft.location.lon, format: .number.precision(.fractionLength(0...4)))
-                }
-                if draft.displays.isEmpty {
-                    Text("No monitor has a schedule. Add one from the menu bar.").foregroundStyle(.secondary)
-                } else {
-                    Section("Monitor") {
-                        Picker("Monitor", selection: Binding(get: { selected }, set: { chosen = $0 })) {
-                            ForEach(displaysByName, id: \.key) { uuid, display in
-                                Text(display.name).tag(Optional(uuid))
-                            }
-                        }
-                        if let uuid = selected, let display = Binding($draft.displays[uuid]) {
-                            TextField("Name", text: display.name)
-                            LabeledContent("UUID", value: uuid).textSelection(.enabled)
-                            Button("Remove schedule", role: .destructive) {
-                                draft.displays[uuid] = nil
-                            }
-                        }
-                    }
-                    if let uuid = selected, let display = Binding($draft.displays[uuid]) {
-                        PointsEditor(points: display.schedule.points)
-                        Section("Today") {
-                            Text(preview(display.wrappedValue.schedule)).monospacedDigit()
+            NavigationSplitView {
+                List(selection: Binding(get: { page }, set: { model.settingsPage = $0 })) {
+                    Label("Location", systemImage: "location").tag(AppModel.SettingsPage.location)
+                    Section("Monitors") {
+                        ForEach(monitors) { monitor in
+                            MonitorLabel(monitor: monitor).tag(AppModel.SettingsPage.display(monitor.uuid))
                         }
                     }
                 }
+                .navigationSplitViewColumnWidth(min: 180, ideal: 200)
+            } detail: {
+                Form { detail }.formStyle(.grouped)
             }
-            .formStyle(.grouped)
             Divider()
             HStack {
                 if let error = validationError ?? saveError {
@@ -54,7 +35,7 @@ struct SettingsView: View {
             }
             .padding()
         }
-        .frame(minWidth: 560, minHeight: 600)
+        .frame(minWidth: 760, minHeight: 600)
         .onAppear { load(model.settings) }
         .onChange(of: model.settings) { old, new in
             if draft == old { load(new) }
@@ -62,12 +43,56 @@ struct SettingsView: View {
         .onChange(of: draft) { saveError = nil }
     }
 
-    private var displaysByName: [(key: String, value: DisplaySettings)] {
-        draft.displays.sorted { $0.value.name < $1.value.name }
+    @ViewBuilder private var detail: some View {
+        switch page {
+        case .location:
+            Section("Location") {
+                TextField("Latitude", value: $draft.location.lat, format: .number.precision(.fractionLength(0...4)))
+                TextField("Longitude", value: $draft.location.lon, format: .number.precision(.fractionLength(0...4)))
+            }
+        case .display(let uuid):
+            if let display = Binding($draft.displays[uuid]) {
+                Section {
+                    TextField("Name", text: display.name)
+                    LabeledContent("UUID", value: uuid).textSelection(.enabled)
+                    Button("Remove schedule", role: .destructive) {
+                        draft.displays[uuid] = nil
+                    }
+                }
+                PointsEditor(points: display.schedule.points)
+                Section("Today") {
+                    Text(preview(display.wrappedValue.schedule)).monospacedDigit()
+                }
+            } else {
+                Section {
+                    LabeledContent("UUID", value: uuid).textSelection(.enabled)
+                    Text("This monitor has no schedule, so Analemma leaves its brightness alone.")
+                        .foregroundStyle(.secondary)
+                    Button("Create schedule") {
+                        draft.displays[uuid] = DisplaySettings(name: model.connected[uuid] ?? "Monitor", schedule: Settings.defaultSchedule)
+                    }
+                }
+            }
+        }
+    }
+
+    private var monitors: [AppModel.Row] {
+        model.rows(for: draft)
+    }
+
+    private var page: AppModel.SettingsPage {
+        switch model.settingsPage {
+        case .location:
+            .location
+        case .display(let uuid) where draft.displays[uuid] != nil || model.connected[uuid] != nil:
+            .display(uuid)
+        default:
+            monitors.first.map { .display($0.uuid) } ?? .location
+        }
     }
 
     private var selected: String? {
-        chosen.flatMap { draft.displays[$0] == nil ? nil : $0 } ?? displaysByName.first?.key
+        if case .display(let uuid) = page { uuid } else { nil }
     }
 
     private var validationError: String? {
@@ -96,6 +121,27 @@ struct SettingsView: View {
 
     private func save() {
         saveError = model.save(draft)
+    }
+}
+
+private struct MonitorLabel: View {
+    let monitor: AppModel.Row
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(monitor.name)
+            if let note {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var note: String? {
+        switch (monitor.isScheduled, monitor.isConnected) {
+        case (true, true): nil
+        case (true, false): "Not connected"
+        case (false, _): "No schedule"
+        }
     }
 }
 
