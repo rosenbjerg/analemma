@@ -5,6 +5,13 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var draft = DimmerCore.Settings.seed
     @State private var saveError: String?
+    @State private var chosenStart = Start.sun
+
+    private enum Start: Hashable {
+        case sun
+        case fixed
+        case copy(String)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -68,8 +75,17 @@ struct SettingsView: View {
                     LabeledContent("UUID", value: uuid).textSelection(.enabled)
                     Text("This monitor has no schedule, so Analemma leaves its brightness alone.")
                         .foregroundStyle(.secondary)
+                    Picker("Start from", selection: Binding(get: { start }, set: { chosenStart = $0 })) {
+                        Text("Follow the sun").tag(Start.sun)
+                        Text("Fixed brightness").tag(Start.fixed)
+                        ForEach(draft.displays.sorted { $0.value.name < $1.value.name }, id: \.key) { other, display in
+                            Text("Copy of \(display.name)").tag(Start.copy(other))
+                        }
+                    }
+                    .pickerStyle(.radioGroup)
+                    Text(startDescription).font(.caption).foregroundStyle(.secondary)
                     Button("Create schedule") {
-                        draft.displays[uuid] = DisplaySettings(name: model.connected[uuid] ?? "Monitor", schedule: Settings.defaultSchedule)
+                        draft.displays[uuid] = DisplaySettings(name: model.connected[uuid] ?? "Monitor", schedule: startSchedule)
                     }
                 }
             }
@@ -88,6 +104,26 @@ struct SettingsView: View {
             .display(uuid)
         default:
             monitors.first.map { .display($0.uuid) } ?? .location
+        }
+    }
+
+    private var start: Start {
+        if case .copy(let uuid) = chosenStart, draft.displays[uuid] == nil { .sun } else { chosenStart }
+    }
+
+    private var startSchedule: Schedule {
+        switch start {
+        case .sun: Settings.defaultSchedule
+        case .fixed: Schedule(points: [.pct(30).at("12:00")])
+        case .copy(let uuid): draft.displays[uuid]?.schedule ?? Settings.defaultSchedule
+        }
+    }
+
+    private var startDescription: String {
+        switch start {
+        case .sun: "Dim at dawn and night, brightest around solar noon and brighter in summer than in winter."
+        case .fixed: "30 % all day. Change the level, or add points, after creating it."
+        case .copy(let uuid): "The points of \(draft.displays[uuid]?.name ?? "that monitor"), edited separately from then on."
         }
     }
 
