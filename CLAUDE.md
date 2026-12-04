@@ -3,8 +3,8 @@
 Analemma, a macOS menu bar app that changes the brightness of external monitors over the day, over DDC/CI. It runs on Apple Silicon Macs only.
 
 ## Layout
-- `app/DimmerCore/`: a SwiftPM package with the logic, no UI, in the targets `DimmerCore` and `DisplayIO`, plus the `dimmer-probe` tool.
-- `app/Analemma/`: the app, built by `app/Analemma.xcodeproj`.
+- `DimmerCore/`: a SwiftPM package with the logic, no UI, in the targets `DimmerCore` and `DisplayIO`, plus the `dimmer-probe` tool.
+- `Analemma/`: the app, built by `Analemma.xcodeproj`.
 
 ## Schedules
 - `Sources/DimmerCore/Schedule.swift`: a schedule is `Codable` data, a list of points. A `Point` is a `Level` at an `Anchor`. A `Level` is a winter and a summer percent; the brightness moves between the two with how high the sun gets at noon that day, and equal percents make a fixed level.
@@ -30,13 +30,13 @@ Analemma, a macOS menu bar app that changes the brightness of external monitors 
 - A monitor that fails, such as a disconnected one, is shown as unavailable and reopened after 5 minutes, or at once on `jump()`/`reconnect()`. It logs with `os.Logger`, subsystem `dk.analemma`.
 
 ## The app
-- `app/Analemma.xcodeproj` builds Analemma from `app/Analemma/`, a synchronized folder, so a new file there needs no project edit. Its bundle identifier is `dk.analemma`. It depends on the local package for `DimmerCore` and `DisplayIO`, and is signed with Apple Development (team `WFV2YU28PC`), hardened runtime on, App Sandbox off for the IOKit access. Info.plist is generated; `LSUIElement` keeps it out of the Dock. The icon is `app/Analemma/AppIcon.icon`, an Icon Composer document whose layers are hand-written SVGs on a gradient fill; `actool` cannot export it in the CodeAlta sandbox.
+- `Analemma.xcodeproj` builds Analemma from `Analemma/`, a synchronized folder, so a new file there needs no project edit. Its bundle identifier is `dk.analemma`. It depends on the local package for `DimmerCore` and `DisplayIO`, and is signed with Apple Development (team `WFV2YU28PC`), hardened runtime on, App Sandbox off for the IOKit access. Info.plist is generated; `LSUIElement` keeps it out of the Dock. The icon is `Analemma/AppIcon.icon`, an Icon Composer document whose layers are hand-written SVGs on a gradient fill; `actool` cannot export it in the CodeAlta sandbox.
 - `AppModel` loads `~/Library/Application Support/Analemma/settings.json` through `SettingsStore` (seeding it on first launch; a file that cannot be read is moved to `settings.invalid.json`), starts a `DisplayController` for each scheduled monitor whose schedule validates, and reconnects every controller 3 s after the Mac or its screens wake or the screen parameters change. `MenuView` is the `MenuBarExtra` window: a row per external or scheduled monitor with its slider, state and a button that opens its schedule in Settings ("Set up schedule…" for a monitor without one); plus "Launch at login" through `SMAppService` and Quit. `AppModel.settingsPage` is the page Settings shows, so the menu can open it at a monitor.
 - `SettingsView` is the `Settings` scene ("Schedules…" in the menu): a sidebar lists Location and every connected or scheduled monitor of the draft, and "Create schedule" gives a monitor without one `Settings.defaultSchedule`, a fixed 30 % or a copy of another monitor's schedule. It edits a draft of the location and of each monitor's name and points, shows a `ScheduleChart` of the brightness over today, 21 June and 21 December (from `Schedule.curve`, which adds the interpolated midnight level at both ends), today's resolved points and the first `validate` failure, and saves only a draft that validates. `AppModel.save` restarts the controllers whose schedule changed, or all of them when the location did.
 
 ## Build and run
-- `swift test` in `app/DimmerCore` runs the tests. In the CodeAlta sandbox, run `swift test --disable-sandbox --build-system native`: SwiftPM cannot start its own sandbox there, and the default build system cannot link.
-- `app/build.sh` builds the Release app into `app/dist/Analemma.app`, which git ignores, with Xcode's intermediate files in `app/.build/xcode`; `--install` then quits the running app, replaces `/Applications/Analemma.app` and starts it. It runs `xcodebuild`, which cannot resolve the local package in the CodeAlta sandbox. There, check that the app compiles with `swiftc -typecheck -swift-version 6 -parse-as-library -target arm64-apple-macos26.0 -disable-sandbox -I app/DimmerCore/.build/debug/Modules app/Analemma/*.swift` after a package build.
+- `swift test` in `DimmerCore` runs the tests. In the CodeAlta sandbox, run `swift test --disable-sandbox --build-system native`: SwiftPM cannot start its own sandbox there, and the default build system cannot link.
+- `build.sh` builds the Release app into `dist/Analemma.app`, which git ignores, with Xcode's intermediate files in `.build/xcode`; `--install` then quits the running app, replaces `/Applications/Analemma.app` and starts it. It runs `xcodebuild`, which cannot resolve the local package in the CodeAlta sandbox. There, check that the app compiles with `swiftc -typecheck -swift-version 6 -parse-as-library -target arm64-apple-macos26.0 -disable-sandbox -I DimmerCore/.build/debug/Modules Analemma/*.swift` after a package build.
 - The CodeAlta sandbox cannot open the DDC service, so `dimmer-probe` and the app fail there to reach a monitor. Check DDC behaviour by running them outside the sandbox.
 
 ## Git
