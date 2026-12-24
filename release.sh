@@ -11,7 +11,13 @@ esac
 fail() { echo "error: $*" >&2; exit 1; }
 
 if [ -f .env ]; then . ./.env; fi
-[ -n "${NOTARY_PROFILE-}" ] || fail "set NOTARY_PROFILE, in the environment or .env, to the profile saved with 'xcrun notarytool store-credentials'"
+[ -n "${NOTARY_KEY_ID-}" ] && [ -n "${NOTARY_ISSUER_ID-}" ] && [ -n "${NOTARY_KEY_PATH-}" ] \
+  || fail "set NOTARY_KEY_ID, NOTARY_ISSUER_ID and NOTARY_KEY_PATH, in the environment or .env, to an App Store Connect API key"
+[ -r "$NOTARY_KEY_PATH" ] || fail "cannot read the API key $NOTARY_KEY_PATH"
+notarytool() {
+  command=$1; shift
+  xcrun notarytool "$command" "$@" --key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
+}
 
 project=Analemma.xcodeproj/project.pbxproj
 version=$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' "$project" | sort -u)
@@ -52,9 +58,9 @@ codesign --verify --strict --verbose=2 "$app"
 
 echo "Notarizing $version"
 ditto -c -k --keepParent "$app" "$zip"
-xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait --output-format plist >"$out/notary.plist"
+notarytool submit "$zip" --wait --output-format plist >"$out/notary.plist"
 if [ "$(plutil -extract status raw "$out/notary.plist")" != Accepted ]; then
-  xcrun notarytool log "$(plutil -extract id raw "$out/notary.plist")" --keychain-profile "$NOTARY_PROFILE" >&2 || true
+  notarytool log "$(plutil -extract id raw "$out/notary.plist")" >&2 || true
   fail "Apple did not accept the app"
 fi
 xcrun stapler staple "$app"
@@ -84,6 +90,8 @@ Requires macOS 26 or later on Apple Silicon. To install with mise:
 EOF
 } >"$out/notes.md"
 
+printf 'Press enter to push main and publish %s, or Ctrl-C to stop: ' "$tag"
+read -r _
 git push origin "$commit:refs/heads/main"
 gh release create "$tag" "$zip" --target "$commit" --title "Analemma $version" --notes-file "$out/notes.md"
 git fetch --quiet --tags origin
