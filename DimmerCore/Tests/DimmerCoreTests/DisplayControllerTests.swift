@@ -185,6 +185,22 @@ private struct Harness {
     #expect(await h.monitor.writes == [21])
 }
 
+@Test func theScheduleFollowsAChangeOfTimeZone() async {
+    let original = NSTimeZone.default
+    defer { NSTimeZone.default = original }
+    NSTimeZone.default = TimeZone(identifier: "Europe/Copenhagen")!
+    let monitor = FakeMonitor(current: 25)
+    let controller = DisplayController(
+        uuid: "test", schedule: Schedule(points: [.pct(10).at("04:00"), .pct(40).at("10:00"), .pct(0).at("22:00")]),
+        location: aalborg, open: { monitor }, now: { date(2026, 3, 1, 7) })
+    await controller.tick()
+    #expect(await controller.status.target == 25)
+
+    NSTimeZone.default = TimeZone(identifier: "Europe/Helsinki")!
+    await controller.tick()
+    #expect(await controller.status.target == 30)
+}
+
 @Test func aFailingDeviceIsReportedAndNotRetriedAtEachTick() async {
     let h = Harness(current: 20, at: date(2026, 3, 1, 7))
     await h.monitor.fail()

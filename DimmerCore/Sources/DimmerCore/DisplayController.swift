@@ -48,7 +48,7 @@ public actor DisplayController {
     public private(set) var status = Status(mode: .starting)
 
     public init(
-        uuid: String, schedule: Schedule, location: Location, calendar: Calendar = .current,
+        uuid: String, schedule: Schedule, location: Location, calendar: Calendar = .autoupdatingCurrent,
         open: @escaping @Sendable () async throws(DDCError) -> any BrightnessDevice,
         now: @escaping @Sendable () -> Date = { Date() },
         onChange: @escaping @Sendable (Status) -> Void = { _ in }
