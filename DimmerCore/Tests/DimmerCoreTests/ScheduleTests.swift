@@ -46,8 +46,8 @@ func brightnessAtClockPoints(hour: Int, minute: Int, want: Int) throws {
     ("between passes", Anchor.sunrise.between("04:00", "06:00"), hm(5, 0)),
     ("offset then bounds", Anchor.sunrise.plus(minutes: 60).notBefore("07:30"), hm(7, 30)),
 ])
-func anchors(name: String, anchor: Anchor, want: TimeInterval) {
-    #expect(anchor.time(in: SunTimes(sunrise: hm(5, 0), sunset: hm(22, 0))) == want, "\(name)")
+func anchors(name: String, anchor: Anchor, want: TimeInterval) throws {
+    #expect(try anchor.time(in: SunTimes(sunrise: hm(5, 0), sunset: hm(22, 0))) == want, "\(name)")
 }
 
 @Test(arguments: [
@@ -93,6 +93,16 @@ func validateRejects(name: String, schedule: Schedule, location: Location) {
     #expect(throws: ScheduleError.self, "\(name)") {
         try schedule.validate(at: location, from: date(2026, 1, 1), calendar: copenhagen)
     }
+}
+
+@Test(arguments: [Anchor("12:00"), .solarNoon])
+func schedulesWithoutTheMissingSunEventsValidateInTheFarNorth(anchor: Anchor) throws {
+    try Schedule(points: [.pct(30).at(anchor)]).validate(at: tromso, from: date(2026, 1, 1), calendar: copenhagen)
+}
+
+@Test func notAfterHoldsADuskAfterMidnight() throws {
+    let schedule = Schedule(points: [.pct(5).at(.dusk.between("18:00", "23:00"))])
+    #expect(try schedule.resolve(at: oslo, on: date(2026, 6, 21), calendar: copenhagen).map(\.at) == [hm(23, 0)])
 }
 
 @Test func outOfOrderMessageNamesTheDayAndPoints() throws {

@@ -19,15 +19,15 @@ public struct SunError: Error, Equatable, CustomStringConvertible {
 }
 
 public struct SunTimes: Equatable, Sendable {
-    public var dawn: TimeInterval
-    public var sunrise: TimeInterval
+    public var dawn: TimeInterval?
+    public var sunrise: TimeInterval?
     public var solarNoon: TimeInterval
-    public var sunset: TimeInterval
-    public var dusk: TimeInterval
+    public var sunset: TimeInterval?
+    public var dusk: TimeInterval?
     public var season: Double
 
-    public init(dawn: TimeInterval = 0, sunrise: TimeInterval = 0, solarNoon: TimeInterval = 0,
-                sunset: TimeInterval = 0, dusk: TimeInterval = 0, season: Double = 0) {
+    public init(dawn: TimeInterval? = nil, sunrise: TimeInterval? = nil, solarNoon: TimeInterval = 0,
+                sunset: TimeInterval? = nil, dusk: TimeInterval? = nil, season: Double = 0) {
         self.dawn = dawn
         self.sunrise = sunrise
         self.solarNoon = solarNoon
@@ -36,7 +36,7 @@ public struct SunTimes: Equatable, Sendable {
         self.season = season
     }
 
-    public subscript(event: SunEvent) -> TimeInterval {
+    public subscript(event: SunEvent) -> TimeInterval? {
         switch event {
         case .dawn: dawn
         case .sunrise: sunrise
@@ -46,7 +46,7 @@ public struct SunTimes: Equatable, Sendable {
         }
     }
 
-    public init(at location: Location, on date: Date, calendar: Calendar) throws(SunError) {
+    public init(at location: Location, on date: Date, calendar: Calendar) {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!
         let day = calendar.dateComponents([.year, .month, .day], from: date)
@@ -55,25 +55,27 @@ public struct SunTimes: Equatable, Sendable {
         let (declination, equationOfTime) = solarPosition(midnightUTC.addingTimeInterval((12 - location.lon / 15) * 3600))
         let noonMinutes = 720 - 4 * location.lon - equationOfTime
 
-        func at(_ minutes: Double) -> TimeInterval {
-            timeOfDay(midnightUTC.addingTimeInterval(minutes * 60), calendar: calendar)
+        let noon = midnightUTC.addingTimeInterval(noonMinutes * 60)
+        let noonDay = calendar.startOfDay(for: noon)
+
+        // Don't wrap a dusk after midnight to the early morning: an anchor's bounds would then clamp it to the wrong end.
+        func at(_ time: Date) -> TimeInterval {
+            let days = calendar.dateComponents([.day], from: noonDay, to: calendar.startOfDay(for: time)).day!
+            return timeOfDay(time, calendar: calendar) + TimeInterval(days) * 24 * 3600
         }
-        func crossing(_ elevation: Double, rising: Bool) throws(SunError) -> TimeInterval {
+        func crossing(_ elevation: Double, rising: Bool) -> TimeInterval? {
             let lat = radians(location.lat), decl = radians(declination)
             let cosHourAngle = (sin(radians(elevation)) - sin(lat) * sin(decl)) / (cos(lat) * cos(decl))
-            guard (-1...1).contains(cosHourAngle) else {
-                let formatted = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
-                throw SunError(description: String(format: "the sun does not cross %.1f° on %@", elevation, formatted))
-            }
+            guard (-1...1).contains(cosHourAngle) else { return nil }
             let offset = 4 * degrees(acos(cosHourAngle))
-            return at(noonMinutes + (rising ? -offset : offset))
+            return at(noon.addingTimeInterval((rising ? -offset : offset) * 60))
         }
 
-        dawn = try crossing(civilDawnElevation, rising: true)
-        sunrise = try crossing(sunriseElevation, rising: true)
-        sunset = try crossing(sunriseElevation, rising: false)
-        dusk = try crossing(civilDawnElevation, rising: false)
-        solarNoon = at(noonMinutes)
+        dawn = crossing(civilDawnElevation, rising: true)
+        sunrise = crossing(sunriseElevation, rising: true)
+        sunset = crossing(sunriseElevation, rising: false)
+        dusk = crossing(civilDawnElevation, rising: false)
+        solarNoon = at(noon)
 
         let lowestPeak = 90 - abs(location.lat) - axialTilt
         let highestPeak = 90 - max(0, abs(location.lat) - axialTilt)

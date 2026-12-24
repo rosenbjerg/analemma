@@ -97,19 +97,19 @@ public struct Anchor: Codable, Equatable, Sendable, ExpressibleByStringLiteral {
         notBefore(from).notAfter(to)
     }
 
-    public func time(in sun: SunTimes) -> TimeInterval {
-        var at: TimeInterval = switch base {
-        case .clock(let time): time.seconds
-        case .sun(let event): sun[event]
+    public func time(in sun: SunTimes) throws(SunError) -> TimeInterval {
+        var at: TimeInterval
+        switch base {
+        case .clock(let time):
+            at = time.seconds
+        case .sun(let event):
+            guard let time = sun[event] else { throw SunError(description: "the sun has no \(event.rawValue)") }
+            at = time
         }
         at += TimeInterval(offset * 60)
         if let notBefore { at = max(at, notBefore.seconds) }
         if let notAfter { at = min(at, notAfter.seconds) }
         return at
-    }
-
-    var usesSun: Bool {
-        if case .sun = base { true } else { false }
     }
 
     private enum CodingKeys: String, CodingKey { case base, offset, notBefore, notAfter }
@@ -187,10 +187,10 @@ public struct Schedule: Codable, Equatable, Sendable {
     }
 
     public func resolve(at location: Location, on date: Date, calendar: Calendar = .current) throws(SunError) -> [ResolvedPoint] {
-        let sun = try SunTimes(at: location, on: date, calendar: calendar)
-        return points.map { point in
+        let sun = SunTimes(at: location, on: date, calendar: calendar)
+        return try points.map { point throws(SunError) in
             ResolvedPoint(
-                at: (point.at.time(in: sun).truncatingRemainder(dividingBy: day) + day).truncatingRemainder(dividingBy: day),
+                at: (try point.at.time(in: sun).truncatingRemainder(dividingBy: day) + day).truncatingRemainder(dividingBy: day),
                 pct: point.level.forSeason(sun.season))
         }
     }
@@ -207,14 +207,14 @@ public struct Schedule: Codable, Equatable, Sendable {
         }
         for d in 0..<366 {
             let date = calendar.date(byAdding: .day, value: d, to: from)!
+            var formatted: String { date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()) }
             let resolved: [ResolvedPoint]
             do {
                 resolved = try resolve(at: location, on: date, calendar: calendar)
             } catch {
-                throw ScheduleError(description: error.description)
+                throw ScheduleError(description: "on \(formatted) \(error.description)")
             }
             if !inListedOrder(resolved) {
-                let formatted = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
                 throw ScheduleError(description: "on \(formatted) the points are out of their listed order: \(formatPoints(resolved))")
             }
         }
