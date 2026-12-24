@@ -20,6 +20,11 @@ if $install; then
   while pgrep -x Analemma >/dev/null; do sleep 0.2; done
   rm -rf /Applications/Analemma.app
   ditto dist/Analemma.app /Applications/Analemma.app
+  settings="$HOME/Library/Application Support/Analemma/settings.json"
+  if [ -f settings.local.json ] && [ ! -e "$settings" ]; then
+    mkdir -p "$(dirname "$settings")"
+    cp settings.local.json "$settings"
+  fi
   open /Applications/Analemma.app
   echo "Installed /Applications/Analemma.app"
 fi

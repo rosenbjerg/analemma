@@ -75,10 +75,8 @@ func malformedClockTimesAreRejected(hhmm: String) {
     #expect(points.map(\.at) == [hm(1, 0), hm(23, 0)], "\(formatPoints(points))")
 }
 
-@Test func seededSchedulesValidate() throws {
-    for (_, display) in Settings.seed.displays {
-        try display.schedule.validate(at: Settings.seed.location, from: date(2026, 1, 1), calendar: copenhagen)
-    }
+@Test func defaultScheduleValidates() throws {
+    try Settings.defaultSchedule.validate(at: aalborg, from: date(2026, 1, 1), calendar: copenhagen)
 }
 
 @Test(arguments: [
@@ -123,8 +121,9 @@ func extremeValuesAreRejectedWithoutCrashing(value: Int) throws {
 }
 
 @Test func settingsRoundTripThroughJSON() throws {
-    let data = try JSONEncoder().encode(Settings.seed)
-    #expect(try JSONDecoder().decode(Settings.self, from: data) == Settings.seed)
+    let settings = Settings(location: aalborg, displays: ["A": DisplaySettings(name: "Desk", schedule: Settings.defaultSchedule)])
+    let data = try JSONEncoder().encode(settings)
+    #expect(try JSONDecoder().decode(Settings.self, from: data) == settings)
 }
 
 @Test func settingsDecodeThePlannedFormat() throws {
@@ -143,7 +142,7 @@ func extremeValuesAreRejectedWithoutCrashing(value: Int) throws {
     }
     """.utf8)
     let settings = try JSONDecoder().decode(Settings.self, from: json)
-    #expect(settings.displays[Settings.homeMonitorUUID]?.schedule.points == [
+    #expect(settings.displays["830CE6CB-A5F4-4640-B60B-9E712AB3739F"]?.schedule.points == [
         .pct(3).at(.dawn.notBefore("06:00")),
         .pct(3, 5).at(Anchor("22:00").minus(minutes: 30)),
     ])

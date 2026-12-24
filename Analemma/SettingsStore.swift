@@ -8,7 +8,7 @@ struct SettingsStore {
 
     func load() -> (Settings, error: String?) {
         guard FileManager.default.fileExists(atPath: url.path) else {
-            return (Settings.seed, (try? save(.seed)).map { nil } ?? "Cannot write \(url.path)")
+            return (Settings.initial, (try? save(.initial)).map { nil } ?? "Cannot write \(url.path)")
         }
         do {
             return (try JSONDecoder().decode(Settings.self, from: Data(contentsOf: url)), nil)
@@ -17,8 +17,8 @@ struct SettingsStore {
             try? FileManager.default.removeItem(at: invalid)
             try? FileManager.default.moveItem(at: url, to: invalid)
             log.error("Cannot read \(url.path, privacy: .public): \(error, privacy: .public)")
-            try? save(.seed)
-            return (Settings.seed, "settings.json could not be read and was moved to \(invalid.lastPathComponent); the defaults are in use")
+            try? save(.initial)
+            return (Settings.initial, "settings.json could not be read and was moved to \(invalid.lastPathComponent); the defaults are in use")
         }
     }
 

@@ -71,3 +71,18 @@ func locationsOffTheGlobeAreRejected(location: Location) {
     let dusk = try #require(SunTimes(at: oslo, on: date(2026, 6, 21), calendar: copenhagen).dusk)
     #expect(abs(dusk - hm(24, 28)) <= 120)
 }
+
+@Test(arguments: [
+    ("Europe/Copenhagen", Location(lat: 55.67, lon: 12.58)),
+    ("America/New_York", Location(lat: 40.71, lon: -74.01)),
+    ("Asia/Tokyo", Location(lat: 0, lon: 135)),
+])
+func locationComesFromTheTimeZone(identifier: String, want: Location) throws {
+    let table = """
+    # code\tcoordinates\tTZ\tcomments
+    DK\t+5540+01235\tEurope/Copenhagen
+    US\t+404251-0740023\tAmerica/New_York\tEastern (most areas)
+    """
+    let timeZone = try #require(TimeZone(identifier: identifier))
+    #expect(Location(near: timeZone, zoneTable: table) == want)
+}

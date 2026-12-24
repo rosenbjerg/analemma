@@ -1,3 +1,5 @@
+import Foundation
+
 public struct DisplaySettings: Codable, Equatable, Sendable {
     public var name: String
     public var schedule: Schedule
@@ -17,8 +19,6 @@ public struct Settings: Codable, Equatable, Sendable {
         self.displays = displays
     }
 
-    public static let homeMonitorUUID = "830CE6CB-A5F4-4640-B60B-9E712AB3739F"
-
     public static let defaultSchedule = Schedule(points: [
         .pct(3).at(.dawn.notBefore("06:00")),
         .pct(20).at(.sunrise.plus(minutes: 60).notBefore("07:30")),
@@ -28,7 +28,30 @@ public struct Settings: Codable, Equatable, Sendable {
         .pct(3).at("22:00"),
     ])
 
-    public static let seed = Settings(
-        location: Location(lat: 57.05, lon: 9.92),
-        displays: [homeMonitorUUID: DisplaySettings(name: "Home monitor", schedule: defaultSchedule)])
+    public static let initial = Settings(location: Location(near: .current), displays: [:])
+}
+
+extension Location {
+    public init(near timeZone: TimeZone) {
+        self.init(near: timeZone, zoneTable: (try? String(contentsOfFile: "/usr/share/zoneinfo/zone.tab", encoding: .utf8)) ?? "")
+    }
+
+    init(near timeZone: TimeZone, zoneTable: String) {
+        let row = zoneTable.split(separator: "\n")
+            .map { $0.split(separator: "\t") }
+            .first { $0.count > 2 && $0[2] == timeZone.identifier }
+        self = row.flatMap { Location(iso6709: $0[1]) }
+            ?? Location(lat: 0, lon: min(180, Double(timeZone.secondsFromGMT()) / 240))
+    }
+
+    private init?(iso6709 text: Substring) {
+        guard let match = text.wholeMatch(of: /([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?/) else { return nil }
+        func degrees(_ sign: Substring, _ degrees: Substring, _ minutes: Substring, _ seconds: Substring?) -> Double {
+            let value = Double(degrees)! + Double(minutes)! / 60 + (seconds.flatMap { Double($0) } ?? 0) / 3600
+            let rounded = (value * 100).rounded() / 100
+            return sign == "-" ? -rounded : rounded
+        }
+        let (_, latSign, lat, latMinutes, latSeconds, lonSign, lon, lonMinutes, lonSeconds) = match.output
+        self.init(lat: degrees(latSign, lat, latMinutes, latSeconds), lon: degrees(lonSign, lon, lonMinutes, lonSeconds))
+    }
 }

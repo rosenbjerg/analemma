@@ -3,7 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var draft = DimmerCore.Settings.seed
+    @State private var draft = DimmerCore.Settings.initial
     @State private var saveError: String?
     @State private var chosenStart = Start.sun
 
@@ -56,6 +56,9 @@ struct SettingsView: View {
             Section("Location") {
                 TextField("Latitude", value: $draft.location.lat, format: DegreesFormat())
                 TextField("Longitude", value: $draft.location.lon, format: DegreesFormat())
+                Text("Sun times are calculated for this place. It starts as an estimate from your time zone, so enter your own coordinates for accurate times.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         case .display(let uuid):
             if let display = Binding($draft.displays[uuid]) {
