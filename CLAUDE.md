@@ -40,5 +40,9 @@ Analemma, a macOS menu bar app that changes the brightness of external monitors 
 - `build.sh` builds the Release app into `dist/Analemma.app`, which git ignores, with Xcode's intermediate files in `.build/xcode`; `--install` then quits the running app, replaces `/Applications/Analemma.app`, copies `settings.local.json` (git-ignored, the developer's own location and schedules) into place if the app has no settings yet, and starts it. It runs `xcodebuild`, which cannot resolve the local package in the CodeAlta sandbox. There, check that the app compiles with `swiftc -typecheck -swift-version 6 -parse-as-library -target arm64-apple-macos26.0 -disable-sandbox -I DimmerCore/.build/debug/Modules Analemma/*.swift` after a package build.
 - The CodeAlta sandbox cannot open the DDC service, so `dimmer-probe` and the app fail there to reach a monitor. Check DDC behaviour by running them outside the sandbox.
 
+## Release
+- `release.sh` tests, builds for arm64, signs with Developer ID, notarizes, staples and zips the app into `dist/release`, then pushes `main` and creates the GitHub release `v<MARKETING_VERSION>`; `--no-publish` stops after the zip. Bump `MARKETING_VERSION` first: it refuses a version already tagged. `NOTARY_PROFILE`, from the environment or the git-ignored `.env`, names the `notarytool` keychain profile. It cannot run in the CodeAlta sandbox.
+- Users install with mise's `macos-app` bootstrap packages, which need a version, URL and SHA-256 for each release; the script writes that entry into the release notes, so the README links there instead of repeating it.
+
 ## Git
 - Work and commit straight on `main`; this project uses no branches.
