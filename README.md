@@ -1,29 +1,27 @@
 # Analemma
 
-A macOS menu bar app that changes the brightness of external monitors over the day, following the sun or the clock, over DDC/CI.
+A macOS menu bar app that dims and brightens your external monitors with the sun.
 
-It requires macOS 26 or later on an Apple Silicon Mac, and a monitor with DDC/CI turned on.
+- **Follows the sun or the clock:** set brightness at dawn, sunrise, solar noon, sunset, dusk or fixed times, and Analemma moves gradually between them.
+- **Adapts to the seasons:** each point can have a winter and a summer level.
+- **One schedule per monitor:** drag a slider in the menu to override it for a while.
+- **Changes the real backlight:** it talks to the monitor over DDC/CI instead of darkening the picture.
+
+Requires an Apple Silicon Mac with macOS 26 or later, and a monitor with DDC/CI turned on.
 
 ## Install
 
-With [mise](https://mise.jdx.dev) 2026.9.11 or later, copy the `[bootstrap.packages]` entry from the [latest release](https://github.com/rosenbjerg/analemma/releases/latest) into `~/.config/mise/config.toml`, then run:
+Download the zip from the [latest release](https://github.com/rosenbjerg/analemma/releases/latest) and move `Analemma.app` to `/Applications`.
 
-```sh
-mise bootstrap packages apply
-open -a Analemma
-```
+Or use [mise](https://mise.jdx.dev) 2026.9.11 or later: copy the `[bootstrap.packages]` entry from the release notes into `~/.config/mise/config.toml`, then run `mise bootstrap packages apply`. To update, quit Analemma and do the same with the entry from the new release.
 
-To update, quit Analemma, replace the entry with the one from the new release, and run the same commands.
+## Get started
 
-Without mise, download the zip from the release and move `Analemma.app` to `/Applications`.
-
-## First launch
-
-Analemma leaves every monitor alone until you give it a schedule. Open **Schedules…** from the menu bar icon, set your coordinates under **Location**, then create a schedule for each monitor.
+Open **Schedules…** from the menu bar icon, set your coordinates under **Location**, and create a schedule for each monitor. Analemma leaves monitors without a schedule alone.
 
 ## Build
 
-`./build.sh --install` builds the app with Xcode and installs it in `/Applications`.
+With Xcode installed, `./build.sh` builds the app into `dist/`. Set your own development team in the Xcode project first.
 
 ## License
 
