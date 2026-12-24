@@ -16,7 +16,7 @@ Analemma, a macOS menu bar app that changes the brightness of external monitors 
 
 ## DDC
 - `DDC.swift`: DDC/CI Get/Set VCP packets, their checksums and reply parsing, with a `DDCError` for every failure. `Ramp.swift`: `percentOf` and `stepToward`, which work in the monitor's raw DDC units so the steps always end.
-- `Sources/DisplayIO/`: `IOAVService.swift` declares Apple's private `IOAVService` I²C functions with `@_silgen_name`, which a macOS update can break, and finds a monitor's service as described below. `DDCDisplay` is an actor, so one monitor's I²C transactions never interleave; a read is tried up to 3 times, 20 ms apart.
+- `Sources/DisplayIO/`: `IOAVService.swift` declares Apple's private `IOAVService` I²C functions with `@_silgen_name`, which a macOS update can break, and finds a monitor's service as described below. `DDCDisplay` is an actor on its own dispatch queue whose methods block instead of awaiting, so one monitor's I²C transactions never interleave and a cancelled task cannot shorten their delays; a read is tried up to 3 times, 20 ms apart.
 - `swift run dimmer-probe` lists the online displays; `swift run dimmer-probe <uuid> [percent]` reads a monitor's luminance and optionally sets it. It tells a broken private API apart from a bug in the app.
 
 ## Finding a monitor's DDC service
@@ -25,7 +25,7 @@ Analemma, a macOS menu bar app that changes the brightness of external monitors 
 - That framebuffer's parent is named like `dispext0@C0000000`, and the monitor's `DCPAVServiceProxy` is under an entry named `dispext0:dcpav-service-epic:0`.
 
 ## Following the schedule
-- `DisplayController.swift`: one actor per scheduled monitor, behind a `BrightnessDevice` protocol and an injected clock so its rules are tested with a fake monitor. Every 30 s it reads the monitor and steps 1 % of its DDC maximum toward the schedule. `jump()` (wake) and `reconnect()` (display reconfigured) set the target in one write, since the monitor is just coming on.
+- `DisplayController.swift`: one actor per scheduled monitor, behind a `BrightnessDevice` protocol and an injected clock so its rules are tested with a fake monitor. Every 30 s it reads the monitor and steps 1 % of its DDC maximum toward the schedule. `jump()` (wake) and `reconnect()` (display reconfigured) set the target in one write, since the monitor is just coming on. These calls run one at a time, each finished with the monitor before the next starts. `stop()` returns when the monitor is free and turns later calls into no-ops; `AppModel` has a replacement controller wait for it before opening the monitor.
 - `setManual(_:)` writes a level and holds it until the schedule's target crosses it or the next point passes, whichever is first; `resume()` hands back at once.
 - A monitor that fails, such as a disconnected one, is shown as unavailable and reopened after 5 minutes, or at once on `jump()`/`reconnect()`. It logs with `os.Logger`, subsystem `dk.analemma`.
 

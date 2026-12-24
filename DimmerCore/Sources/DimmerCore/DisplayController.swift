@@ -42,6 +42,9 @@ public actor DisplayController {
     private var maximum: UInt16?
     private var manual: Manual?
     private var retryAt: Date?
+    private var isStopped = false
+    private var isBusy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
     public private(set) var status = Status(mode: .starting)
 
     public init(
@@ -61,27 +64,60 @@ public actor DisplayController {
 
     public func run() async {
         await jump()
-        while !Task.isCancelled {
-            try? await Task.sleep(for: Self.tickInterval)
+        while (try? await Task.sleep(for: Self.tickInterval)) != nil {
             await tick()
         }
     }
 
+    public func stop() async {
+        await exclusively { isStopped = true }
+    }
+
     public func tick() async {
-        await adjust(jump: false)
+        await exclusively { await adjust(jump: false) }
     }
 
     public func jump() async {
-        retryAt = nil
-        await adjust(jump: true)
+        await exclusively {
+            retryAt = nil
+            await adjust(jump: true)
+        }
     }
 
     public func reconnect() async {
-        device = nil
-        await jump()
+        await exclusively {
+            device = nil
+            retryAt = nil
+            await adjust(jump: true)
+        }
     }
 
     public func setManual(_ pct: Int) async {
+        await exclusively { await hold(pct) }
+    }
+
+    public func resume() async {
+        await exclusively {
+            manual = nil
+            await adjust(jump: false)
+        }
+    }
+
+    // An actor runs other calls while one awaits the monitor, so without this a tick writes over a level set by hand.
+    private func exclusively(_ operation: () async -> Void) async {
+        if isBusy {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        isBusy = true
+        if !isStopped { await operation() }
+        if waiting.isEmpty {
+            isBusy = false
+        } else {
+            waiting.removeFirst().resume()
+        }
+    }
+
+    private func hold(_ pct: Int) async {
         let now = now()
         guard let device = await connectedDevice(now) else { return }
         do {
@@ -106,11 +142,6 @@ public actor DisplayController {
         } catch {
             fail(error, at: now)
         }
-    }
-
-    public func resume() async {
-        manual = nil
-        await adjust(jump: false)
     }
 
     private func adjust(jump: Bool) async {

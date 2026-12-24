@@ -1,20 +1,24 @@
+import Dispatch
 import DimmerCore
 import Foundation
 import IOKit
 
 public actor DDCDisplay {
     private let service: CFTypeRef
+    private let queue = DispatchSerialQueue(label: "dk.analemma.ddc")
+
+    public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     public init(uuid: String) throws(DDCError) {
         service = try openAVService(uuid: uuid)
     }
 
-    public func getVCP(_ code: UInt8) async throws(DDCError) -> (current: UInt16, maximum: UInt16) {
+    public func getVCP(_ code: UInt8) throws(DDCError) -> (current: UInt16, maximum: UInt16) {
         var lastError = DDCError.cannotOpen
         for attempt in 0..<3 {
-            if attempt > 0 { try? await Task.sleep(for: .milliseconds(20)) }
+            if attempt > 0 { Thread.sleep(forTimeInterval: 0.02) }
             do {
-                return try await requestVCP(code)
+                return try requestVCP(code)
             } catch {
                 lastError = error
             }
@@ -22,19 +26,20 @@ public actor DDCDisplay {
         throw lastError
     }
 
-    public func setVCP(_ code: UInt8, _ value: UInt16) async throws(DDCError) {
-        try await send(DDC.setVCPPacket(code, value))
+    public func setVCP(_ code: UInt8, _ value: UInt16) throws(DDCError) {
+        try send(DDC.setVCPPacket(code, value))
     }
 
-    private func requestVCP(_ code: UInt8) async throws(DDCError) -> (current: UInt16, maximum: UInt16) {
-        try await send(DDC.getVCPPacket(code))
-        try? await Task.sleep(for: .milliseconds(50))
+    // Don't await between a request and its reply: another call on the actor would write to the monitor in between.
+    private func requestVCP(_ code: UInt8) throws(DDCError) -> (current: UInt16, maximum: UInt16) {
+        try send(DDC.getVCPPacket(code))
+        Thread.sleep(forTimeInterval: 0.05)
         return try DDC.parseVCPReply(code, try readI2C(DDC.replyLength))
     }
 
-    private func send(_ packet: [UInt8]) async throws(DDCError) {
+    private func send(_ packet: [UInt8]) throws(DDCError) {
         for _ in 0..<2 {
-            try? await Task.sleep(for: .milliseconds(10))
+            Thread.sleep(forTimeInterval: 0.01)
             try writeI2C(packet)
         }
     }
@@ -58,11 +63,11 @@ public actor DDCDisplay {
 }
 
 extension DDCDisplay: BrightnessDevice {
-    public func read() async throws(DDCError) -> (current: UInt16, maximum: UInt16) {
-        try await getVCP(DDC.vcpLuminance)
+    public func read() throws(DDCError) -> (current: UInt16, maximum: UInt16) {
+        try getVCP(DDC.vcpLuminance)
     }
 
-    public func write(_ value: UInt16) async throws(DDCError) {
-        try await setVCP(DDC.vcpLuminance, value)
+    public func write(_ value: UInt16) throws(DDCError) {
+        try setVCP(DDC.vcpLuminance, value)
     }
 }

@@ -110,7 +110,12 @@ final class AppModel {
     }
 
     private func startController(_ uuid: String) {
-        controllers.removeValue(forKey: uuid)?.task.cancel()
+        let stopping = controllers.removeValue(forKey: uuid).map { previous in
+            Task {
+                await previous.controller.stop()
+                previous.task.cancel()
+            }
+        }
         statuses[uuid] = nil
         scheduleErrors[uuid] = nil
         guard let display = settings.displays[uuid] else { return }
@@ -124,7 +129,10 @@ final class AppModel {
         let generation = generation
         let controller = DisplayController(
             uuid: uuid, schedule: display.schedule, location: settings.location,
-            open: { () throws(DDCError) in try DDCDisplay(uuid: uuid) },
+            open: { () async throws(DDCError) in
+                await stopping?.value
+                return try DDCDisplay(uuid: uuid)
+            },
             onChange: { [weak self] status in
                 Task { @MainActor in
                     guard let self, self.controllers[uuid]?.generation == generation else { return }

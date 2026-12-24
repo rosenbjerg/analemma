@@ -8,15 +8,26 @@ private actor FakeMonitor: BrightnessDevice {
     let maximum: UInt16
     var writes: [UInt16] = []
     var failing = false
+    private var isHoldingReads = false
+    private var heldRead: CheckedContinuation<Void, Never>?
+    private var onHeldRead: CheckedContinuation<Void, Never>?
 
     init(current: UInt16, maximum: UInt16 = 100) {
         self.current = current
         self.maximum = maximum
     }
 
-    func read() throws(DDCError) -> (current: UInt16, maximum: UInt16) {
+    func read() async throws(DDCError) -> (current: UInt16, maximum: UInt16) {
         if failing { throw .readFailed(-1) }
-        return (current, maximum)
+        let reply = (current, maximum)
+        if isHoldingReads {
+            await withCheckedContinuation {
+                heldRead = $0
+                onHeldRead?.resume()
+                onHeldRead = nil
+            }
+        }
+        return reply
     }
 
     func write(_ value: UInt16) throws(DDCError) {
@@ -26,6 +37,18 @@ private actor FakeMonitor: BrightnessDevice {
     }
 
     func fail() { failing = true }
+
+    func holdReads() { isHoldingReads = true }
+
+    func waitForHeldRead() async {
+        if heldRead == nil { await withCheckedContinuation { onHeldRead = $0 } }
+    }
+
+    func releaseReads() {
+        isHoldingReads = false
+        heldRead?.resume()
+        heldRead = nil
+    }
 }
 
 private final class Box<Value: Sendable>: Sendable {
@@ -116,6 +139,50 @@ private struct Harness {
     await h.controller.setManual(60)
     await h.controller.resume()
     #expect(await h.monitor.writes == [60, 59])
+}
+
+@Test func aLevelSetDuringATickIsKept() async throws {
+    let h = Harness(current: 20, at: date(2026, 3, 1, 7))
+    await h.monitor.holdReads()
+    let tick = Task { await h.controller.tick() }
+    await h.monitor.waitForHeldRead()
+    let manual = Task { await h.controller.setManual(60) }
+    try await Task.sleep(for: .milliseconds(50))
+    await h.monitor.releaseReads()
+    await tick.value
+    await manual.value
+    #expect(await h.monitor.writes == [21, 60])
+    #expect(await h.controller.status == .init(mode: .manual(until: date(2026, 3, 1, 10)), current: 60, target: 25))
+}
+
+@Test func cancellingTheRunDoesNotTickAgain() async throws {
+    let h = Harness(current: 20, at: date(2026, 3, 1, 7))
+    let run = Task { await h.controller.run() }
+    while await h.monitor.writes.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+    h.set(date(2026, 3, 1, 9))
+    run.cancel()
+    await run.value
+    #expect(await h.monitor.writes == [25])
+}
+
+@Test func stopWaitsForTheMonitorAndEndsAllLaterWrites() async throws {
+    let h = Harness(current: 20, at: date(2026, 3, 1, 7))
+    let stopped = Box(false)
+    await h.monitor.holdReads()
+    let tick = Task { await h.controller.tick() }
+    await h.monitor.waitForHeldRead()
+    let stop = Task {
+        await h.controller.stop()
+        stopped.value = true
+    }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(!stopped.value)
+    await h.monitor.releaseReads()
+    await tick.value
+    await stop.value
+    await h.controller.setManual(60)
+    await h.controller.reconnect()
+    #expect(await h.monitor.writes == [21])
 }
 
 @Test func aFailingDeviceIsReportedAndNotRetriedAtEachTick() async {
