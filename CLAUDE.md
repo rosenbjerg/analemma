@@ -41,8 +41,8 @@ Analemma, a macOS menu bar app that changes the brightness of external monitors 
 - The CodeAlta sandbox cannot open the DDC service, so `dimmer-probe` and the app fail there to reach a monitor. Check DDC behaviour by running them outside the sandbox.
 
 ## Release
-- `release.sh` tests, builds for arm64, signs with Developer ID, notarizes, staples and zips the app into `dist/release`, then, after a confirmation, pushes `main` and creates the GitHub release `v<MARKETING_VERSION>`; `--no-publish` stops after the zip. Bump `MARKETING_VERSION` first: it refuses a version already tagged. `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` and `NOTARY_KEY_PATH`, from the environment or the git-ignored `.env`, are the App Store Connect API key it notarizes with. It cannot run in the CodeAlta sandbox.
-- Users install with mise's `macos-app` bootstrap packages, which need a version, URL and SHA-256 for each release; the script writes that entry into the release notes, so the README links there instead of repeating it.
+- `release.sh` tests, builds for arm64, signs with Developer ID, notarizes, staples and zips the app into `dist/release`, then, after a confirmation, pushes `main` and creates the GitHub release `v<MARKETING_VERSION>`, and last commits and pushes the new version and SHA-256 in the cask; `--no-publish` stops after the zip. Bump `MARKETING_VERSION` first: it refuses a version already tagged. `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` and `NOTARY_KEY_PATH`, from the environment or the git-ignored `.env`, are the App Store Connect API key it notarizes with. It cannot run in the CodeAlta sandbox.
+- `Casks/analemma.rb` makes this repository its own Homebrew tap, which mise's `brew-cask` and Homebrew both install from. Since the repository is not named `homebrew-…`, users give its URL when they add the tap. The cask is updated only after the release exists, so it never points to a missing download.
 
 ## Git
 - Work and commit straight on `main`; this project uses no branches.

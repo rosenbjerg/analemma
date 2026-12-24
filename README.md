@@ -11,9 +11,23 @@ Requires an Apple Silicon Mac with macOS 26 or later, and a monitor with DDC/CI 
 
 ## Install
 
-Download the zip from the [latest release](https://github.com/rosenbjerg/analemma/releases/latest) and move `Analemma.app` to `/Applications`.
+With [mise](https://mise.jdx.dev):
 
-Or use [mise](https://mise.jdx.dev) 2026.9.11 or later: copy the `[bootstrap.packages]` entry from the release notes into `~/.config/mise/config.toml`, then run `mise bootstrap packages apply`. To update, quit Analemma and do the same with the entry from the new release.
+```sh
+mise bootstrap packages brew tap rosenbjerg/analemma https://github.com/rosenbjerg/analemma.git && \
+mise bootstrap packages use -g brew-cask:rosenbjerg/analemma/analemma
+```
+
+To update, quit Analemma and run `mise bootstrap packages upgrade`.
+
+With Homebrew:
+
+```sh
+brew tap rosenbjerg/analemma https://github.com/rosenbjerg/analemma.git && \
+brew install --cask rosenbjerg/analemma/analemma
+```
+
+Or download the zip from the [latest release](https://github.com/rosenbjerg/analemma/releases/latest) and move `Analemma.app` to `/Applications`.
 
 ## Get started
 

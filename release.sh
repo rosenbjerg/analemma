@@ -35,7 +35,7 @@ if $publish; then
   [ "$(git branch --show-current)" = main ] || fail "releases are made from main"
   gh auth status >/dev/null || fail "sign in with 'gh auth login'"
   repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-  [ "$(gh repo view --json visibility --jq .visibility)" = PUBLIC ] || fail "$repo is not public, so mise could not download the release"
+  [ "$(gh repo view --json visibility --jq .visibility)" = PUBLIC ] || fail "$repo is not public, so nobody could download the release"
   git fetch --quiet --tags origin main
   git merge-base --is-ancestor FETCH_HEAD "$commit" || fail "origin/main has commits that main does not"
   if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then fail "$tag is already released; bump MARKETING_VERSION"; fi
@@ -75,18 +75,13 @@ $publish || exit 0
 
 {
   if previous=$(git describe --tags --abbrev=0 --match 'v*' "$commit" 2>/dev/null); then
-    git log --reverse --format='- %s' "$previous..$commit"
+    git log --reverse --format='- %s' "$previous..$commit" -- . ':!Casks'
   else
     echo "First release."
   fi
   cat <<EOF
 
-Requires macOS 26 or later on Apple Silicon. To install with mise:
-
-\`\`\`toml
-[bootstrap.packages]
-"macos-app:analemma" = { version = "$version", url = "https://github.com/$repo/releases/download/v{{version}}/Analemma-{{version}}-arm64.zip", sha256 = "$sha256", artifact = "Analemma.app" }
-\`\`\`
+Requires macOS 26 or later on Apple Silicon. See the [README](https://github.com/$repo#install) for how to install it.
 EOF
 } >"$out/notes.md"
 
@@ -95,3 +90,9 @@ read -r _
 git push origin "$commit:refs/heads/main"
 gh release create "$tag" "$zip" --target "$commit" --title "Analemma $version" --notes-file "$out/notes.md"
 git fetch --quiet --tags origin
+
+cask=Casks/analemma.rb
+sed -i '' -e "s/^  version \".*\"/  version \"$version\"/" -e "s/^  sha256 \".*\"/  sha256 \"$sha256\"/" "$cask"
+git commit --quiet -m "Update the cask to $version" -- "$cask"
+[ "$(git rev-parse HEAD^)" = "$commit" ] || fail "$tag is published, but main got other commits meanwhile; push main to update the cask"
+git push origin HEAD:refs/heads/main
