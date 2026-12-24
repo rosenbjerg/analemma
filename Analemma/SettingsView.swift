@@ -120,10 +120,14 @@ struct SettingsView: View {
 
     private var startSchedule: Schedule {
         switch start {
-        case .sun: Settings.defaultSchedule
+        case .sun: sunSchedule
         case .fixed: Schedule(points: [.pct(30).at("12:00")])
-        case .copy(let uuid): draft.displays[uuid]?.schedule ?? Settings.defaultSchedule
+        case .copy(let uuid): draft.displays[uuid]?.schedule ?? sunSchedule
         }
+    }
+
+    private var sunSchedule: Schedule {
+        Settings.defaultSchedule(at: draft.location, from: Date())
     }
 
     private var startDescription: String {

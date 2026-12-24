@@ -19,7 +19,16 @@ public struct Settings: Codable, Equatable, Sendable {
         self.displays = displays
     }
 
-    public static let defaultSchedule = Schedule(points: [
+    public static func defaultSchedule(at location: Location, from: Date, calendar: Calendar = .current) -> Schedule {
+        let year = Schedule.validatedDays(from: from, calendar: calendar).map { SunTimes(at: location, on: $0, calendar: calendar) }
+        return Schedule(points: followTheSun.points.map { point in
+            guard case .sun(let event) = point.at.base, year.contains(where: { $0[event] == nil }),
+                  let bound = point.at.notAfter ?? point.at.notBefore else { return point }
+            return point.level.at(Anchor(base: .clock(bound)))
+        })
+    }
+
+    private static let followTheSun = Schedule(points: [
         .pct(3).at(.dawn.notBefore("06:00")),
         .pct(20).at(.sunrise.plus(minutes: 60).notBefore("07:30")),
         .pct(25, 35).at(.solarNoon),

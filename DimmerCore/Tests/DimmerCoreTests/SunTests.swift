@@ -5,6 +5,7 @@ import Testing
 let aalborg = Location(lat: 57.05, lon: 9.92)
 let oslo = Location(lat: 59.91, lon: 10.75)
 let tromso = Location(lat: 69.65, lon: 18.96)
+let reykjavik = Location(lat: 64.15, lon: -21.85)
 
 let copenhagen: Calendar = {
     var calendar = Calendar(identifier: .gregorian)

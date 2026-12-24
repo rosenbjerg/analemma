@@ -75,8 +75,28 @@ func malformedClockTimesAreRejected(hhmm: String) {
     #expect(points.map(\.at) == [hm(1, 0), hm(23, 0)], "\(formatPoints(points))")
 }
 
-@Test func defaultScheduleValidates() throws {
-    try Settings.defaultSchedule.validate(at: aalborg, from: date(2026, 1, 1), calendar: copenhagen)
+@Test func defaultScheduleValidatesInEveryTimeZone() {
+    for identifier in TimeZone.knownTimeZoneIdentifiers {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: identifier)!
+        let location = Location(near: calendar.timeZone)
+        #expect(throws: Never.self, "\(identifier)") {
+            try Settings.defaultSchedule(at: location, from: date(2026, 1, 1), calendar: calendar)
+                .validate(at: location, from: date(2026, 1, 1), calendar: calendar)
+        }
+    }
+}
+
+@Test(arguments: [
+    ("every event happens", aalborg, [.dawn.notBefore("06:00"), .sunrise.plus(minutes: 60).notBefore("07:30"), .solarNoon,
+                                      .sunset.minus(minutes: 60).notAfter("19:00"), .sunset.between("18:00", "20:30"), "22:00"]),
+    ("no dawn in summer", reykjavik, ["06:00", .sunrise.plus(minutes: 60).notBefore("07:30"), .solarNoon,
+                                      .sunset.minus(minutes: 60).notAfter("19:00"), .sunset.between("18:00", "20:30"), "22:00"]),
+    ("midnight sun and polar night", tromso, ["06:00", "07:30", .solarNoon, "19:00", "20:30", "22:00"]),
+] as [(String, Location, [Anchor])])
+func defaultScheduleReplacesOnlyTheMissingSunEvents(name: String, location: Location, want: [Anchor]) {
+    let schedule = Settings.defaultSchedule(at: location, from: date(2026, 1, 1), calendar: copenhagen)
+    #expect(schedule.points.map(\.at) == want, "\(name)")
 }
 
 @Test(arguments: [
@@ -121,7 +141,7 @@ func extremeValuesAreRejectedWithoutCrashing(value: Int) throws {
 }
 
 @Test func settingsRoundTripThroughJSON() throws {
-    let settings = Settings(location: aalborg, displays: ["A": DisplaySettings(name: "Desk", schedule: Settings.defaultSchedule)])
+    let settings = Settings(location: aalborg, displays: ["A": DisplaySettings(name: "Desk", schedule: Settings.defaultSchedule(at: aalborg, from: date(2026, 1, 1), calendar: copenhagen))])
     let data = try JSONEncoder().encode(settings)
     #expect(try JSONDecoder().decode(Settings.self, from: data) == settings)
 }

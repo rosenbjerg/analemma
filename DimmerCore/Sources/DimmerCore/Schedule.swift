@@ -195,6 +195,10 @@ public struct Schedule: Codable, Equatable, Sendable {
         }
     }
 
+    static func validatedDays(from: Date, calendar: Calendar) -> [Date] {
+        (0..<366).map { calendar.date(byAdding: .day, value: $0, to: from)! }
+    }
+
     public func validate(at location: Location, from: Date, calendar: Calendar = .current) throws(ScheduleError) {
         try location.validate()
         guard !points.isEmpty else { throw ScheduleError(description: "schedule has no points") }
@@ -209,8 +213,7 @@ public struct Schedule: Codable, Equatable, Sendable {
                 throw ScheduleError(description: "point \(i + 1) is not before \(notBefore) and not after \(notAfter), which ends before it starts")
             }
         }
-        for d in 0..<366 {
-            let date = calendar.date(byAdding: .day, value: d, to: from)!
+        for date in Self.validatedDays(from: from, calendar: calendar) {
             var formatted: String { date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()) }
             let resolved: [ResolvedPoint]
             do {
