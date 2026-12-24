@@ -35,6 +35,7 @@ private struct DisplayRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
     @State private var dragged: Double?
+    @State private var isDragging = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -59,6 +60,7 @@ private struct DisplayRow: View {
                         value: Binding(get: { dragged ?? Double(status?.current ?? 0) }, set: { dragged = $0 }),
                         in: 0...100, step: 1
                     ) { editing in
+                        isDragging = editing
                         if !editing, let dragged { model.setManual(Int(dragged), for: row.uuid) }
                     }
                     .disabled(status?.current == nil)
@@ -66,7 +68,9 @@ private struct DisplayRow: View {
                         .monospacedDigit()
                         .frame(width: 44, alignment: .trailing)
                 }
-                .onChange(of: status) { dragged = nil }
+                .onChange(of: status) {
+                    if !isDragging || status?.current == nil { dragged = nil }
+                }
                 StatusLine(uuid: row.uuid, status: status)
             }
         }
