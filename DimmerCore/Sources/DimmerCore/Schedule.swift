@@ -196,6 +196,7 @@ public struct Schedule: Codable, Equatable, Sendable {
     }
 
     public func validate(at location: Location, from: Date, calendar: Calendar = .current) throws(ScheduleError) {
+        try location.validate()
         guard !points.isEmpty else { throw ScheduleError(description: "schedule has no points") }
         for (i, point) in points.enumerated() {
             for pct in [point.level.winter, point.level.summer] where !(0...100).contains(pct) {

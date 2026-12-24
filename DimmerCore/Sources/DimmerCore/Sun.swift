@@ -8,6 +8,11 @@ public struct Location: Codable, Equatable, Sendable {
         self.lat = lat
         self.lon = lon
     }
+
+    public func validate() throws(ScheduleError) {
+        guard (-90...90).contains(lat) else { throw ScheduleError(description: "latitude \(lat) is not between -90 and 90") }
+        guard (-180...180).contains(lon) else { throw ScheduleError(description: "longitude \(lon) is not between -180 and 180") }
+    }
 }
 
 public enum SunEvent: String, Codable, CaseIterable, Sendable {

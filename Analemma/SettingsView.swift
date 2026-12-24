@@ -54,8 +54,8 @@ struct SettingsView: View {
         switch page {
         case .location:
             Section("Location") {
-                TextField("Latitude", value: $draft.location.lat, format: .number.precision(.fractionLength(0...4)))
-                TextField("Longitude", value: $draft.location.lon, format: .number.precision(.fractionLength(0...4)))
+                TextField("Latitude", value: $draft.location.lat, format: DegreesFormat())
+                TextField("Longitude", value: $draft.location.lon, format: DegreesFormat())
             }
         case .display(let uuid):
             if let display = Binding($draft.displays[uuid]) {
@@ -136,6 +136,11 @@ struct SettingsView: View {
     }
 
     private var validationError: String? {
+        do {
+            try draft.location.validate()
+        } catch {
+            return error.description
+        }
         let ordered = draft.displays.sorted { ($0.key == selected ? 0 : 1, $0.value.name) < ($1.key == selected ? 0 : 1, $1.value.name) }
         for (_, display) in ordered {
             do {

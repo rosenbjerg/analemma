@@ -37,6 +37,31 @@ func seasonFollowsTheSolstices(month: Int, want: Double) {
     #expect(abs(got.season - want) <= 0.03)
 }
 
+@Test(arguments: [("57.05", 57.05), ("57,05", 57.05), (" -9,92 ", -9.92), ("120", 120)])
+func degreesAcceptADotOrAComma(text: String, want: Double) throws {
+    #expect(try DegreesFormat(locale: Locale(identifier: "da_DK")).parseStrategy.parse(text) == want)
+}
+
+@Test(arguments: ["", "north", "1.234,5", "nan", "inf"])
+func malformedDegreesAreRejected(text: String) {
+    #expect(throws: CocoaError.self) { try DegreesFormat().parseStrategy.parse(text) }
+}
+
+@Test(arguments: [("da_DK", "-1057,05"), ("en_US", "-1057.05"), ("sv_SE", "-1057,05")])
+func degreesReadBackAsWritten(locale: String, want: String) throws {
+    let format = DegreesFormat(locale: Locale(identifier: locale))
+    #expect(format.format(-1057.05) == want)
+    #expect(try format.parseStrategy.parse(want) == -1057.05)
+}
+
+@Test(arguments: [Location(lat: 5705, lon: 9.92), Location(lat: -90.1, lon: 0), Location(lat: 57.05, lon: 992), Location(lat: .nan, lon: 0)])
+func locationsOffTheGlobeAreRejected(location: Location) {
+    #expect(throws: ScheduleError.self) { try location.validate() }
+    #expect(throws: ScheduleError.self) {
+        try Schedule(points: [.pct(30).at("12:00")]).validate(at: location, from: date(2026, 1, 1), calendar: copenhagen)
+    }
+}
+
 @Test func midnightSunLeavesOnlySolarNoon() {
     let sun = SunTimes(at: tromso, on: date(2026, 6, 21), calendar: copenhagen)
     #expect(SunEvent.allCases.filter { sun[$0] != nil } == [.solarNoon])

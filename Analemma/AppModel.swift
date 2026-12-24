@@ -81,6 +81,11 @@ final class AppModel {
     }
 
     func save(_ settings: Settings) -> String? {
+        do {
+            try settings.location.validate()
+        } catch {
+            return error.description
+        }
         for display in settings.displays.values {
             do {
                 try display.schedule.validate(at: settings.location, from: Date())
