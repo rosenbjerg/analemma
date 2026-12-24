@@ -94,7 +94,7 @@ final class AppModel {
             }
         }
         let changed = Set(settings.displays.keys).union(self.settings.displays.keys).filter { uuid in
-            settings.location != self.settings.location || settings.displays[uuid] != self.settings.displays[uuid]
+            settings.location != self.settings.location || settings.displays[uuid]?.schedule != self.settings.displays[uuid]?.schedule
         }
         apply(settings, restarting: changed)
         return message
