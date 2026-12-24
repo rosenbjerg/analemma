@@ -24,3 +24,7 @@ Analemma leaves every monitor alone until you give it a schedule. Open **Schedul
 ## Build
 
 `./build.sh --install` builds the app with Xcode and installs it in `/Applications`.
+
+## License
+
+[MIT](LICENSE)
