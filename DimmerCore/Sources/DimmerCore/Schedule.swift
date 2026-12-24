@@ -106,7 +106,7 @@ public struct Anchor: Codable, Equatable, Sendable, ExpressibleByStringLiteral {
             guard let time = sun[event] else { throw SunError(description: "the sun has no \(event.rawValue)") }
             at = time
         }
-        at += TimeInterval(offset * 60)
+        at += TimeInterval(offset) * 60
         if let notBefore { at = max(at, notBefore.seconds) }
         if let notAfter { at = min(at, notAfter.seconds) }
         return at
@@ -153,7 +153,7 @@ public struct Level: Codable, Equatable, Sendable {
     public func at(_ anchor: Anchor) -> Point { Point(at: anchor, level: self) }
 
     public func forSeason(_ season: Double) -> Double {
-        Double(winter) + Double(summer - winter) * season
+        Double(winter) + (Double(summer) - Double(winter)) * season
     }
 }
 
@@ -201,6 +201,9 @@ public struct Schedule: Codable, Equatable, Sendable {
         for (i, point) in points.enumerated() {
             for pct in [point.level.winter, point.level.summer] where !(0...100).contains(pct) {
                 throw ScheduleError(description: "brightness \(pct)% of point \(i + 1) is not between 0 and 100")
+            }
+            guard (-1440...1440).contains(point.at.offset) else {
+                throw ScheduleError(description: "point \(i + 1) is shifted by \(point.at.offset) min, which is more than a day")
             }
             if let notBefore = point.at.notBefore, let notAfter = point.at.notAfter, notBefore > notAfter {
                 throw ScheduleError(description: "point \(i + 1) is not before \(notBefore) and not after \(notAfter), which ends before it starts")

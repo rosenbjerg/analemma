@@ -85,6 +85,7 @@ func malformedClockTimesAreRejected(hhmm: String) {
     ("empty", Schedule(points: []), aalborg),
     ("negative percent", Schedule(points: [.pct(-1).at("05:00")]), aalborg),
     ("over 100 percent", Schedule(points: [.pct(20, 101).at("05:00")]), aalborg),
+    ("shifted by more than a day", Schedule(points: [.pct(10).at(Anchor("12:00").plus(minutes: 1441))]), aalborg),
     ("reversed between", Schedule(points: [.pct(10).at(.sunset.between("20:30", "18:00"))]), aalborg),
     ("out of order in winter", Schedule(points: [.pct(20).at("19:00"), .pct(10).at(.sunset), .pct(3).at("23:00")]), aalborg),
     ("no sunset in summer", Schedule(points: [.pct(10).at(.sunset)]), tromso),
@@ -103,6 +104,14 @@ func schedulesWithoutTheMissingSunEventsValidateInTheFarNorth(anchor: Anchor) th
 @Test func notAfterHoldsADuskAfterMidnight() throws {
     let schedule = Schedule(points: [.pct(5).at(.dusk.between("18:00", "23:00"))])
     #expect(try schedule.resolve(at: oslo, on: date(2026, 6, 21), calendar: copenhagen).map(\.at) == [hm(23, 0)])
+}
+
+@Test(arguments: [Int.max, Int.min])
+func extremeValuesAreRejectedWithoutCrashing(value: Int) throws {
+    let schedule = Schedule(points: [Level(winter: value, summer: ~value).at(Anchor("12:00").plus(minutes: value))])
+    _ = try schedule.curve(at: aalborg, on: date(2026, 3, 1), calendar: copenhagen)
+    let shifted = Schedule(points: [.pct(10).at(Anchor("12:00").plus(minutes: value))])
+    #expect(throws: ScheduleError.self) { try shifted.validate(at: aalborg, from: date(2026, 1, 1), calendar: copenhagen) }
 }
 
 @Test func outOfOrderMessageNamesTheDayAndPoints() throws {
